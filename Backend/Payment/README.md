@@ -1,10 +1,12 @@
 ﻿# Instances du microservice Payment
 
-Les deux instances ont le même nom Eureka (`PAYMENT`) et doivent être lancées depuis le dossier `Backend/Payment`.
+Les deux instances portent le même nom Eureka (`PAYMENT`). Depuis PowerShell, lancez-les ensemble avec `./start-payment.ps1` dans ce dossier. Le script ouvre un terminal par instance : la première écoute sur `8087`, la seconde sur `8088`.
 
-1. Démarrer le premier Eureka sur `172.20.10.3:8761`, puis, quand disponible, le second sur son port configuré (par exemple `172.20.10.3:8762`).
-2. Première instance Payment : `./mvnw spring-boot:run` (Windows : `mvnw.cmd spring-boot:run`). Elle écoute sur le port `8087`.
-3. Deuxième instance, dans un autre terminal : `./mvnw spring-boot:run -Dspring-boot.run.profiles=instance-2` (Windows : `mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=instance-2`). Elle écoute sur le port `8088`.
-4. Pour enregistrer les deux instances sur les deux Eureka, définir `EUREKA_SERVERS` avant leur démarrage avec les deux URL séparées par une virgule, en conservant l'adresse IP exacte du deuxième serveur, par exemple : `http://172.20.10.3:8761/eureka,http://<IP_EUREKA_2>:8762/eureka`. Si l'environnement n'a qu'un seul Eureka actif, les deux instances s'enregistrent sur `172.20.10.3:8761` par défaut.
+Pour les lancer manuellement, depuis `Backend/Payment` :
 
-Les deux instances partagent la base H2 fichier `./data/autohub_payment` pour voir les mêmes paiements et moyens de paiement. Enregistrez un moyen de paiement par `POST /api/payment-methods`, puis un paiement par `POST /api/payments` avec son `paymentMethodId`.
+1. Démarrez Eureka sur `172.24.122.185:8761`, puis éventuellement le second Eureka sur son port configuré (par exemple `172.24.122.185:8762`).
+2. Première instance : `mvnw.cmd spring-boot:run` (port `8087`).
+3. Deuxième instance dans un autre terminal : `mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=instance-2"` (port `8088`).
+4. Pour inscrire les deux instances sur les deux Eureka, définissez `EUREKA_SERVERS` avant leur démarrage avec les deux URL séparées par une virgule, par exemple `http://172.24.122.185:8761/eureka,http://<IP_EUREKA_2>:8762/eureka`. Si un seul Eureka est actif, les deux instances utilisent `http://172.24.122.185:8761/eureka` par défaut.
+
+Les instances partagent la base H2 `./data/autohub_payment`. Enregistrez un moyen de paiement par `POST /api/payment-methods`, puis un paiement par `POST /api/payments` avec son `paymentMethodId`.
