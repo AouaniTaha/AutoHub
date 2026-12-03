@@ -103,7 +103,7 @@ End-to-end against a running instance:
 
     npx --yes newman run ../../postman/AutoHub-Garage.postman_collection.json \
       -e ../../postman/local.postman_environment.json
-    # 20 requests, 36 assertions, 0 failures
+    # 22 requests, 38 assertions, 0 failures
 
 Two instances, both registered and distinguishable:
 
