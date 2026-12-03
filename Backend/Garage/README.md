@@ -69,3 +69,26 @@ mvn spring-boot:run -Dspring-boot.run.arguments=--server.port=8095
 | `/actuator/info` | Infos du service (nom, version, équipe) |
 | `/actuator/metrics` | Liste des métriques disponibles |
 | `/actuator/metrics/{name}` | Métrique précise (ex: `jvm.memory.used`, `http.server.requests`) |
+
+## Running
+
+Local (MySQL on localhost, password from env):
+
+    DB_PASSWORD=yourpass mvn spring-boot:run
+
+Offline (in-memory H2, no MySQL, no Eureka):
+
+    mvn spring-boot:run -Dspring-boot.run.profiles=h2
+
+Second instance on port 8086 (both register, unique instance-id):
+
+    SERVER_PORT=8086 DB_PASSWORD=yourpass mvn spring-boot:run
+
+On the team LAN:
+
+    EUREKA_URL=http://<eureka-host-ip>:8761/eureka DB_PASSWORD=yourpass mvn spring-boot:run
+
+Environment variables: SERVER_PORT (8085), EUREKA_URL (http://localhost:8761/eureka),
+DB_URL, DB_USER (root), DB_PASSWORD (empty).
+
+OpenAPI: http://localhost:8085/swagger-ui/index.html — raw spec at /v3/api-docs
