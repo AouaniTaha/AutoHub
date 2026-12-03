@@ -92,3 +92,20 @@ Environment variables: SERVER_PORT (8085), EUREKA_URL (http://localhost:8761/eur
 DB_URL, DB_USER (root), DB_PASSWORD (empty).
 
 OpenAPI: http://localhost:8085/swagger-ui/index.html — raw spec at /v3/api-docs
+
+## Verified
+
+Test suite (no database or Eureka needed):
+
+    mvn test        # 4 tests, 0 failures
+
+End-to-end against a running instance:
+
+    npx --yes newman run ../../postman/AutoHub-Garage.postman_collection.json \
+      -e ../../postman/local.postman_environment.json
+    # 20 requests, 36 assertions, 0 failures
+
+Two instances, both registered and distinguishable:
+
+    8085=200 8086=200
+    X-Garage-Instance: 8085 / 8086
