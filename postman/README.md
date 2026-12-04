@@ -21,6 +21,13 @@ Folders:
 - `4-instance-header` — proves `X-Garage-Instance` and records every port seen into
   `instancesSeen`; run it several times against a gateway to see more than one instance
 
+## Gateway collection
+
+Runs against the gateway on 9999 (routes, Random LB header, unified portal, PAYMENT fallback):
+
+    npx --yes newman run postman/AutoHub-Gateway.postman_collection.json \
+      -e postman/local.postman_environment.json --reporters cli
+
 ## One collection for the whole stack
 
 `AutoHub-Full-Stack.postman_collection.json` merges both of the above: folders 1-4 hit

@@ -1,0 +1,282 @@
+{
+  "info": {
+    "name": "AutoHub Gateway",
+    "_postman_id": "b7d1c2f0-0000-4000-8000-autohubgatew",
+    "description": "API Gateway proofs: health, routing, Random LB on GARAGE, unified Swagger portal, PAYMENT fallback.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "health",
+      "item": [
+        {
+          "name": "gateway-health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('UP', () => pm.expect(pm.response.json().status).to.eql('UP'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/actuator/health",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "route-garage",
+      "item": [
+        {
+          "name": "garages-through-gateway",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('instance header present', () => pm.expect(pm.response.headers.has('X-Garage-Instance')).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/garage/api/garages",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "garage",
+                "api",
+                "garages"
+              ]
+            }
+          }
+        },
+        {
+          "name": "create-through-gateway",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('garageId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ownerId\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"nom\": \"Garage Via Gateway\",\n  \"ville\": \"Tunis\",\n  \"adresse\": \"Rue du Port\",\n  \"marques\": [\"Fiat\"]\n}"
+            },
+            "url": {
+              "raw": "{{gatewayUrl}}/garage/api/garages",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "garage",
+                "api",
+                "garages"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "lb-random-garage",
+      "item": [
+        {
+          "name": "instance-header-is-a-port",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('header is a port', () => pm.expect(pm.response.headers.get('X-Garage-Instance')).to.match(/^\\d+$/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/garage/api/garages",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "garage",
+                "api",
+                "garages"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "docs-portal",
+      "item": [
+        {
+          "name": "swagger-config-has-garage",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('lists garage docs', () => pm.expect(pm.response.text()).to.include('/garage/v3/api-docs'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/v3/api-docs/swagger-config",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "v3",
+                "api-docs",
+                "swagger-config"
+              ]
+            }
+          }
+        },
+        {
+          "name": "garage-docs-through-gateway",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('garage title', () => pm.expect(pm.response.json().info.title).to.eql('AutoHub Garage'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/garage/v3/api-docs",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "garage",
+                "v3",
+                "api-docs"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "fallback",
+      "item": [
+        {
+          "name": "payment-fallback-body",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('down', () => pm.expect(pm.response.json().status).to.eql('DOWN'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/fallback/payment",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "fallback",
+                "payment"
+              ]
+            }
+          }
+        },
+        {
+          "name": "payment-route-returns-fallback-when-down",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('service is PAYMENT', () => pm.expect(pm.response.json().service).to.eql('PAYMENT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/payment/api/payments",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "payment",
+                "api",
+                "payments"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
