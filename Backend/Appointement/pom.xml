@@ -80,7 +80,7 @@
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-            <version>2.8.8</version>
+            <version>2.8.14</version>
         </dependency>
 
         <!-- Spring Data JPA -->
@@ -96,11 +96,11 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- H2 for isolated tests -->
+        <!-- H2: used by the "h2" profile for local runs and by the tests -->
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
-            <scope>test</scope>
+            <scope>runtime</scope>
         </dependency>
 
         <!-- Testing -->
