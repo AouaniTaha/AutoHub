@@ -48,7 +48,7 @@ Dashboards Eureka :
 
 ### 2. Lancer le microservice Order (2 instances)
 
-Par défaut, `Backend/Order` utilise H2 en mémoire (profil `postgres` disponible via `--spring.profiles.active=postgres`) et s'enregistre automatiquement auprès des deux serveurs Eureka (`http://localhost:8761/eureka,http://localhost:8762/eureka`).
+`Backend/Order` utilise **PostgreSQL** (`jdbc:postgresql://localhost:5432/Order`, configurable via `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`) et s'enregistre automatiquement auprès des deux serveurs Eureka (`EUREKA_HOST` / `EUREKA_URI`).
 Pour pointer vers un serveur Eureka distant (ex. `172.20.10.3`), définir la variable d'environnement `EUREKA_URI` :
 ```powershell
 $env:EUREKA_URI="http://172.20.10.3:8761/eureka"
@@ -71,7 +71,6 @@ cd Backend\Order
 - Swagger UI : `http://localhost:8086/swagger-ui.html`
 - Panier (`CartController`) : `http://localhost:8086/api/carts`
 - Commandes (`OrderController`) : `http://localhost:8086/api/orders`
-- Console H2 : `http://localhost:8086/h2-console`
 
 ### 4. Observabilité — Spring Boot Actuator (`Order`)
 
