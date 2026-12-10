@@ -1,5 +1,6 @@
 package tn.esprit.autoloc.appointement.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -41,6 +42,9 @@ public class Appointment {
     private boolean vehicleVerified;
     private String cancelReason;
 
+    @Builder.Default
+    private int rescheduleCount = 0;
+
     @Version
     private long version;
 
@@ -49,6 +53,7 @@ public class Appointment {
 
     @OneToMany(mappedBy = "appointment", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
+    @JsonIgnore // évite LazyInitializationException via Gateway / GET liste
     private List<AppointmentHistory> histories = new ArrayList<>();
 
     public void confirm(UUID changedBy) {
@@ -74,6 +79,27 @@ public class Appointment {
         }
         this.status = AppointmentStatus.COMPLETED;
         addHistory(AppointmentStatus.COMPLETED, changedBy);
+    }
+
+    public void reschedule(OffsetDateTime newStartAt,
+                           OffsetDateTime newEndAt,
+                           Long newMechanicId,
+                           UUID changedBy) {
+        if (this.status != AppointmentStatus.PENDING && this.status != AppointmentStatus.CONFIRMED) {
+            throw new IllegalStateException("Seul un rendez-vous PENDING ou CONFIRMED peut être reprogrammé.");
+        }
+        if (this.rescheduleCount >= 2) {
+            throw new IllegalStateException("Limite de 2 reprogrammations atteinte.");
+        }
+        this.startAt = newStartAt;
+        this.endAt = newEndAt;
+        if (newMechanicId != null) {
+            this.mechanicId = newMechanicId;
+        }
+        this.rescheduleCount++;
+        // Le garage doit reconfirmer après une reprogrammation
+        this.status = AppointmentStatus.PENDING;
+        addHistory(AppointmentStatus.PENDING, changedBy);
     }
 
     public void addHistory(AppointmentStatus newStatus, UUID changedBy) {

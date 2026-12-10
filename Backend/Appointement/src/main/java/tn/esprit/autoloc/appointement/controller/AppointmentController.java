@@ -7,9 +7,14 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import tn.esprit.autoloc.appointement.dto.AppointmentRequest;
 import tn.esprit.autoloc.appointement.dto.CancelRequest;
+import tn.esprit.autoloc.appointement.dto.RecommendationsResponse;
+import tn.esprit.autoloc.appointement.dto.RescheduleRequest;
+import tn.esprit.autoloc.appointement.dto.SlotAlternativeDto;
 import tn.esprit.autoloc.appointement.model.Appointment;
 import tn.esprit.autoloc.appointement.model.AppointmentHistory;
+import tn.esprit.autoloc.appointement.model.OutboxEvent;
 import tn.esprit.autoloc.appointement.service.AppointmentService;
+import tn.esprit.autoloc.appointement.service.RecommendationService;
 
 import java.util.List;
 import java.util.UUID;
@@ -20,6 +25,7 @@ import java.util.UUID;
 public class AppointmentController {
 
     private final AppointmentService appointmentService;
+    private final RecommendationService recommendationService;
 
     @PostMapping
     public ResponseEntity<Appointment> create(@Valid @RequestBody AppointmentRequest request) {
@@ -31,6 +37,22 @@ public class AppointmentController {
         return ResponseEntity.ok(appointmentService.getAll());
     }
 
+    /**
+     * S2 — recommandations d'entretien (appel sync Vehicle + Garage).
+     * forceVehicleDown=true simule une panne Vehicle → fallback circuit breaker.
+     */
+    @GetMapping("/outbox")
+    public ResponseEntity<List<OutboxEvent>> outbox() {
+        return ResponseEntity.ok(appointmentService.getOutbox());
+    }
+
+    @GetMapping("/recommendations")
+    public ResponseEntity<RecommendationsResponse> recommendations(
+            @RequestParam Long vehicleId,
+            @RequestParam(defaultValue = "false") boolean forceVehicleDown) {
+        return ResponseEntity.ok(recommendationService.recommend(vehicleId, forceVehicleDown));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<Appointment> getById(@PathVariable UUID id) {
         return ResponseEntity.ok(appointmentService.getById(id));
@@ -39,6 +61,11 @@ public class AppointmentController {
     @GetMapping("/{id}/history")
     public ResponseEntity<List<AppointmentHistory>> getHistory(@PathVariable UUID id) {
         return ResponseEntity.ok(appointmentService.getHistory(id));
+    }
+
+    @GetMapping("/{id}/alternatives")
+    public ResponseEntity<List<SlotAlternativeDto>> getAlternatives(@PathVariable UUID id) {
+        return ResponseEntity.ok(appointmentService.getAlternatives(id));
     }
 
     @PutMapping("/{id}")
@@ -65,6 +92,12 @@ public class AppointmentController {
     public ResponseEntity<Appointment> complete(@PathVariable UUID id,
                                                 @RequestParam(required = false) UUID changedBy) {
         return ResponseEntity.ok(appointmentService.complete(id, changedBy));
+    }
+
+    @PatchMapping("/{id}/reschedule")
+    public ResponseEntity<Appointment> reschedule(@PathVariable UUID id,
+                                                  @Valid @RequestBody RescheduleRequest request) {
+        return ResponseEntity.ok(appointmentService.reschedule(id, request));
     }
 
     @DeleteMapping("/{id}")
