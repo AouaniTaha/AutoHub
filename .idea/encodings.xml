@@ -7,9 +7,11 @@
     <file url="file://$PROJECT_DIR$/Backend/Listings/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/Backend/Order/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/Backend/Payment/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/Backend/RabbitMQ/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/Backend/User/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/Backend/Vehicle/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/Backend/eureka-server/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/Backend/rabbitmq-broker/RabbitMQ/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/Backend/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/Garage/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/Listings/src/main/java" charset="UTF-8" />

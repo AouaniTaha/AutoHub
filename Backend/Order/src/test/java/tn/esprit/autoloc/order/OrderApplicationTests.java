@@ -15,7 +15,10 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(properties = {"eureka.client.enabled=false"})
+@SpringBootTest(properties = {
+        "eureka.client.enabled=false",
+        "spring.rabbitmq.listener.simple.auto-startup=false"
+})
 class OrderApplicationTests {
 
     @Autowired

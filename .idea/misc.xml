@@ -21,6 +21,8 @@
         <option value="$PROJECT_DIR$/Backend/Order/pom.xml" />
         <option value="$PROJECT_DIR$/Backend/Payment/pom.xml" />
         <option value="$PROJECT_DIR$/Backend/Vehicle/pom.xml" />
+        <option value="$PROJECT_DIR$/Backend/rabbitmq-broker/RabbitMQ/pom.xml" />
+        <option value="$PROJECT_DIR$/Backend/RabbitMQ/pom.xml" />
       </list>
     </option>
   </component>

@@ -7,18 +7,19 @@
         <sourceOutputDir name="target/generated-sources/annotations" />
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
+        <module name="RabbitMQ" />
         <module name="eureka-server" />
         <module name="Backend" />
       </profile>
-      <profile name="Annotation profile for Order" enabled="true">
+      <profile name="Annotation profile for Vehicle" enabled="true">
         <sourceOutputDir name="target/generated-sources/annotations" />
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
         <processorPath useClasspath="false">
           <entry name="$MAVEN_REPOSITORY$/org/projectlombok/lombok/1.18.38/lombok-1.18.38.jar" />
         </processorPath>
-        <module name="Order" />
         <module name="Vehicle" />
+        <module name="Order" />
         <module name="Payment" />
         <module name="User" />
         <module name="Garage" />
@@ -39,6 +40,7 @@
       <module name="Listings" options="-parameters" />
       <module name="Order" options="-parameters" />
       <module name="Payment" options="-parameters" />
+      <module name="RabbitMQ" options="-parameters" />
       <module name="User" options="-parameters" />
       <module name="Vehicle" options="-parameters" />
       <module name="eureka-server" options="-parameters" />

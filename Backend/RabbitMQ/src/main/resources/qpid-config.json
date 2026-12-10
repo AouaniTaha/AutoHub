@@ -1,0 +1,60 @@
+{
+  "name": "autohub-rabbitmq-broker",
+  "modelVersion": "9.0",
+  "authenticationproviders": [
+    {
+      "name": "plain",
+      "type": "Plain",
+      "secureOnlyMechanisms": [],
+      "users": [
+        {
+          "name": "autohub",
+          "type": "managed",
+          "password": "autohub123"
+        },
+        {
+          "name": "guest",
+          "type": "managed",
+          "password": "guest"
+        }
+      ]
+    }
+  ],
+  "ports": [
+    {
+      "name": "AMQP",
+      "port": "${qpid.amqp_port}",
+      "bindingAddress": "0.0.0.0",
+      "authenticationProvider": "plain",
+      "protocols": [
+        "AMQP_0_9_1",
+        "AMQP_0_9",
+        "AMQP_0_8"
+      ],
+      "virtualhostaliases": [
+        {
+          "name": "defaultAlias",
+          "type": "defaultAlias"
+        },
+        {
+          "name": "nameAlias",
+          "type": "nameAlias"
+        },
+        {
+          "name": "slashAlias",
+          "type": "patternMatchingAlias",
+          "pattern": "^/$",
+          "virtualHostNodeName": "default"
+        }
+      ]
+    }
+  ],
+  "virtualhostnodes": [
+    {
+      "name": "default",
+      "type": "Memory",
+      "defaultVirtualHostNode": true,
+      "virtualHostInitialConfiguration": "{\"type\": \"Memory\", \"nodeAutoCreationPolicies\": [{\"pattern\": \".*\", \"createdOnPublish\": true, \"createdOnConsume\": true, \"nodeType\": \"queue\"}]}"
+    }
+  ]
+}
