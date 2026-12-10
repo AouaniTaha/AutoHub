@@ -7,8 +7,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -16,82 +17,96 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 import tn.esprit.autoloc.payment.entity.Payment;
 import tn.esprit.autoloc.payment.entity.PaymentMethod;
 import tn.esprit.autoloc.payment.entity.PaymentStatus;
-import tn.esprit.autoloc.payment.repository.PaymentMethodRepository;
-import tn.esprit.autoloc.payment.repository.PaymentRepository;
+import tn.esprit.autoloc.payment.service.PaymentService;
+import tn.esprit.autoloc.payment.service.PaymentService.ProcessResult;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/payments")
 public class PaymentController {
 
-    private final PaymentRepository payments;
-    private final PaymentMethodRepository methods;
+    private final PaymentService paymentService;
 
-    public PaymentController(PaymentRepository payments, PaymentMethodRepository methods) {
-        this.payments = payments;
-        this.methods = methods;
+    public PaymentController(PaymentService paymentService) {
+        this.paymentService = paymentService;
     }
 
     @GetMapping
     public List<Payment> findAll() {
-        return payments.findAll();
+        return paymentService.findAll();
     }
 
     @GetMapping("/{id}")
     public Payment findById(@PathVariable Long id) {
-        return getPayment(id);
+        return paymentService.getPayment(id);
     }
 
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public Payment create(@Valid @RequestBody PaymentRequest request) {
-        Payment payment = new Payment();
-        apply(payment, request);
-        return payments.save(payment);
+    public ResponseEntity<Payment> process(@Valid @RequestBody PaymentRequest request) {
+        ProcessResult result = paymentService.process(request);
+        return response(result.payment(), result.replay());
     }
 
     @PutMapping("/{id}")
-    public Payment update(@PathVariable Long id, @Valid @RequestBody PaymentRequest request) {
-        Payment payment = getPayment(id);
-        apply(payment, request);
-        return payments.save(payment);
+    public Payment updatePending(@PathVariable Long id, @Valid @RequestBody PaymentUpdateRequest request) {
+        return paymentService.updatePending(id, request);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        payments.delete(getPayment(id));
+    public void deletePending(@PathVariable Long id) {
+        paymentService.deletePending(id);
     }
 
-    private void apply(Payment payment, PaymentRequest request) {
-        PaymentMethod method = methods.findById(request.paymentMethodId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mode de paiement introuvable"));
-        if (!method.isActive()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Le mode de paiement est désactivé");
+    @PostMapping("/{id}/process")
+    public ResponseEntity<Payment> completePending(@PathVariable Long id,
+                                                    @RequestBody(required = false) ProcessRequest request) {
+        ProcessResult result = paymentService.completePending(id, request != null && request.simulateFailure());
+        return response(result.payment(), result.replay());
+    }
+
+    private ResponseEntity<Payment> response(Payment payment, boolean replay) {
+        if (replay) {
+            return ResponseEntity.ok(payment);
         }
-        payment.setAmount(request.amount());
-        payment.setCurrency(request.currency());
-        payment.setStatus(request.status() == null ? PaymentStatus.PENDING : request.status());
-        payment.setTransactionReference(request.transactionReference());
-        payment.setPaymentMethod(method);
+        if (payment.getStatus() == PaymentStatus.FAILED) {
+            return ResponseEntity.status(HttpStatus.PAYMENT_REQUIRED).body(payment);
+        }
+        if (payment.getStatus() == PaymentStatus.PENDING) {
+            return ResponseEntity.status(HttpStatus.CREATED).body(payment);
+        }
+        return ResponseEntity.ok(payment);
     }
 
-    private Payment getPayment(Long id) {
-        return payments.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Paiement introuvable"));
+    @PostMapping("/{id}/refund")
+    @ResponseStatus(HttpStatus.OK)
+    public Payment refund(@PathVariable Long id) {
+        return paymentService.refund(id);
     }
 
     public record PaymentRequest(
+            @NotNull Long orderId,
+            @NotNull UUID buyerId,
             @NotNull @DecimalMin("0.01") BigDecimal amount,
             @NotBlank @Pattern(regexp = "[A-Z]{3}") String currency,
-            PaymentStatus status,
-            @Size(max = 100) String transactionReference,
-            @NotNull Long paymentMethodId) {
+            @NotNull PaymentMethod method,
+            @NotBlank @Size(max = 100) String idempotencyKey,
+            boolean simulateFailure,
+            boolean deferProcessing) {
+    }
+
+    public record PaymentUpdateRequest(
+            @NotNull @DecimalMin("0.01") BigDecimal amount,
+            @NotBlank @Pattern(regexp = "[A-Z]{3}") String currency,
+            @NotNull PaymentMethod method) {
+    }
+
+    public record ProcessRequest(boolean simulateFailure) {
     }
 }
