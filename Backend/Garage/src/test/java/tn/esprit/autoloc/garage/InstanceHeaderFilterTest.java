@@ -13,7 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = "server.port=8085")
 @AutoConfigureMockMvc
-@ActiveProfiles({"h2", "test"})
+@ActiveProfiles("test")
 class InstanceHeaderFilterTest {
 
     @Autowired

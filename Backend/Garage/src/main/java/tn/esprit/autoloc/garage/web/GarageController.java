@@ -111,6 +111,11 @@ public class GarageController {
     public ResponseEntity<Mechanic> addMechanic(@PathVariable UUID id, @RequestBody Mechanic mechanic) {
         return garageRepository.findById(id).map(g -> {
             mechanic.setGarage(g);
+            // Qualifications are owned by the mechanic; without this back-reference
+            // Hibernate inserts them with mechanic_id = null and the FK rejects the row.
+            if (mechanic.getQualifications() != null) {
+                mechanic.getQualifications().forEach(q -> q.setMechanic(mechanic));
+            }
             return ResponseEntity.created(URI.create("/api/mechanics/" + mechanic.getId()))
                     .body(mechanicRepository.save(mechanic));
         }).orElse(ResponseEntity.notFound().build());
@@ -121,6 +126,13 @@ public class GarageController {
         return mechanicRepository.findById(id).map(existing -> {
             existing.setNom(mechanic.getNom());
             existing.setDisponible(mechanic.getDisponible());
+            if (mechanic.getQualifications() != null) {
+                existing.getQualifications().clear();
+                mechanic.getQualifications().forEach(q -> {
+                    q.setMechanic(existing);
+                    existing.getQualifications().add(q);
+                });
+            }
             return ResponseEntity.ok(mechanicRepository.save(existing));
         }).orElse(ResponseEntity.notFound().build());
     }
