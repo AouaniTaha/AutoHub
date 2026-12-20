@@ -26,15 +26,18 @@ import tn.esprit.autoloc.payment.service.PaymentService.ProcessResult;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
+import tn.esprit.autoloc.payment.repository.PaymentRepository;
 
 @RestController
 @RequestMapping("/api/payments")
 public class PaymentController {
 
     private final PaymentService paymentService;
+    private final PaymentRepository payments;
 
-    public PaymentController(PaymentService paymentService) {
+    public PaymentController(PaymentService paymentService, PaymentRepository payments) {
         this.paymentService = paymentService;
+        this.payments = payments;
     }
 
     @GetMapping
@@ -89,6 +92,19 @@ public class PaymentController {
     public Payment refund(@PathVariable Long id) {
         return paymentService.refund(id);
     }
+
+    /** Internal ORDER contract for the Saga status check. */
+    @GetMapping("/orders/{orderId}/status")
+    public OrderPaymentStatus orderStatus(@PathVariable Long orderId) {
+        List<Payment> orderPayments = payments.findAllByOrderId(orderId);
+        Payment latest = orderPayments.stream()
+                .max(java.util.Comparator.comparing(Payment::getCreatedAt))
+                .orElse(null);
+        return new OrderPaymentStatus(orderId, latest == null ? null : latest.getStatus().name(),
+                latest == null ? null : latest.getId(), latest == null ? null : latest.getAmount());
+    }
+
+    public record OrderPaymentStatus(Long orderId, String status, Long paymentId, BigDecimal amount) { }
 
     public record PaymentRequest(
             @NotNull Long orderId,
