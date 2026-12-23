@@ -7,9 +7,10 @@ import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import tn.esprit.autoloc.garage.config.AsyncTokenContext;
 import tn.esprit.autoloc.garage.config.RabbitConfig;
-import tn.esprit.autoloc.garage.domain.Prepayment;
-import tn.esprit.autoloc.garage.repository.PrepaymentRepository;
+import tn.esprit.autoloc.garage.domain.PartsOrder;
+import tn.esprit.autoloc.garage.repository.PartsOrderRepository;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -18,31 +19,30 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Async feature 3: a catalogue change invalidates garage prepayments that were
- * priced from the old listing.
+ * Async feature: a catalogue change invalidates garage part purchases that were
+ * placed against the old listing.
  *
- * <p>When a part's price or availability changes, any prepayment referring to that
- * listing is no longer trustworthy: the customer was quoted against stale data.
- * Garage flags those prepayments instead of silently honouring them, and the
- * operation is idempotent because it is a state transition, not an increment.
+ * <p>When a part is withdrawn or runs out of stock, any created garage parts
+ * order referring to that listing can no longer be fulfilled. Garage flags those
+ * orders as {@code CANCELLED} instead of letting them look live, and the state
+ * transition is idempotent.
  *
- * <p>Consumes the {@code listing.changed} event published by ORDER/LISTINGS.
- * An event without a listing id is rejected so it dead-letters rather than
- * poisoning the queue.
+ * <p>Consumes {@code listing.changed} published by ORDER. An event without a
+ * listing id is rejected so it is not silently lost.
  */
 @Component
 public class ListingChangedListener {
 
     private static final Logger log = LoggerFactory.getLogger(ListingChangedListener.class);
 
-    private final PrepaymentRepository prepaymentRepository;
+    private final PartsOrderRepository partsOrderRepository;
     private final ProcessedEventRepository processedRepository;
     private final ObjectMapper objectMapper;
 
-    public ListingChangedListener(PrepaymentRepository prepaymentRepository,
+    public ListingChangedListener(PartsOrderRepository partsOrderRepository,
                                   ProcessedEventRepository processedRepository,
                                   ObjectMapper objectMapper) {
-        this.prepaymentRepository = prepaymentRepository;
+        this.partsOrderRepository = partsOrderRepository;
         this.processedRepository = processedRepository;
         this.objectMapper = objectMapper;
     }
@@ -50,6 +50,16 @@ public class ListingChangedListener {
     @RabbitListener(queues = RabbitConfig.QUEUE_LISTING_CHANGED)
     @Transactional
     public void onMessage(Message message) throws Exception {
+        Object authHeader = message.getMessageProperties().getHeaders().get("Authorization");
+        AsyncTokenContext.set(authHeader == null ? null : authHeader.toString());
+        try {
+            handle(message);
+        } finally {
+            AsyncTokenContext.clear();
+        }
+    }
+
+    private void handle(Message message) throws Exception {
         String body = new String(message.getBody(), StandardCharsets.UTF_8);
         log.info("listing.changed received: {}", body);
 
@@ -70,24 +80,22 @@ public class ListingChangedListener {
 
         boolean active = !Boolean.FALSE.equals(payload.get("active"));
         Integer available = EventPayload.asInt(payload.get("availableStock"));
+        if (active && (available == null || available > 0)) {
+            log.info("listing.changed {} : annonce toujours disponible, aucune annulation", listingId);
+            return;
+        }
 
-        List<Prepayment> affected = prepaymentRepository.findAll().stream()
-                .filter(p -> p.getStatus() == Prepayment.Status.SUCCEEDED)
+        List<PartsOrder> affected = partsOrderRepository.findByListingId(listingId).stream()
+                .filter(p -> p.getStatus() == PartsOrder.Status.CREATED)
                 .toList();
 
-        int invalidated = 0;
-        for (Prepayment prepayment : affected) {
-            if (prepayment.getListingId() == null || !prepayment.getListingId().equals(listingId)) {
-                continue;
-            }
-            if (!active || (available != null && available <= 0)) {
-                prepayment.setStatus(Prepayment.Status.REFUNDED);
-                prepayment.setFailureReason("Annonce " + listingId + " retirée ou en rupture");
-                prepaymentRepository.save(prepayment);
-                invalidated++;
-            }
+        int cancelled = 0;
+        for (PartsOrder order : affected) {
+            order.setStatus(PartsOrder.Status.CANCELLED);
+            order.setFailureReason("Annonce " + listingId + " retirée ou en rupture");
+            partsOrderRepository.save(order);
+            cancelled++;
         }
-        log.info("listing.changed {} : {} prépaiement(s) invalidé(s)", listingId, invalidated);
+        log.info("listing.changed {} : {} commande(s) annulée(s)", listingId, cancelled);
     }
-
 }

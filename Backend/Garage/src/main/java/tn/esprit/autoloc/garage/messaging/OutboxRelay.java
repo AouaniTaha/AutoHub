@@ -40,6 +40,10 @@ public class OutboxRelay {
                             m.getMessageProperties().setDeliveryMode(MessageDeliveryMode.PERSISTENT);
                             m.getMessageProperties().setMessageId(message.getId().toString());
                             m.getMessageProperties().setContentType("application/json");
+                            if (message.getAuthToken() != null) {
+                                m.getMessageProperties().setHeader("Authorization",
+                                        "Bearer " + message.getAuthToken());
+                            }
                             return m;
                         });
                 message.setSentAt(Instant.now());

@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import tn.esprit.autoloc.garage.client.AppointmentClient;
 import tn.esprit.autoloc.garage.client.dto.AppointmentDto;
+import tn.esprit.autoloc.garage.config.AsyncTokenContext;
 import tn.esprit.autoloc.garage.config.RabbitConfig;
 import tn.esprit.autoloc.garage.domain.ExternalRef;
 import tn.esprit.autoloc.garage.domain.GarageActivity;
@@ -61,6 +62,16 @@ public class AppointmentCompletedListener {
     }
 
     void handle(Message message, GarageActivity.Kind kind, String eventType) {
+        Object authHeader = message.getMessageProperties().getHeaders().get("Authorization");
+        AsyncTokenContext.set(authHeader == null ? null : authHeader.toString());
+        try {
+            handleWithContext(message, kind, eventType);
+        } finally {
+            AsyncTokenContext.clear();
+        }
+    }
+
+    void handleWithContext(Message message, GarageActivity.Kind kind, String eventType) {
         String body = new String(message.getBody(), StandardCharsets.UTF_8);
         log.info("{} received: {}", eventType, body);
 

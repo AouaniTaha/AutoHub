@@ -9,4 +9,6 @@ import java.util.UUID;
 public interface PartsOrderRepository extends JpaRepository<PartsOrder, Long> {
 
     List<PartsOrder> findByGarageIdOrderByCreatedAtDesc(UUID garageId);
+
+    List<PartsOrder> findByListingId(Long listingId);
 }

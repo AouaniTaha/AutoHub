@@ -21,7 +21,7 @@ import java.util.UUID;
 @Table(name = "garage_parts_orders")
 public class PartsOrder {
 
-    public enum Status { CREATED, FAILED }
+    public enum Status { CREATED, FAILED, CANCELLED }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

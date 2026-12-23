@@ -26,7 +26,8 @@ public class CatalogueController {
         this.catalogueOrderService = catalogueOrderService;
     }
 
-    public record CatalogueOrderRequest(UUID buyerId, Long listingId, Integer quantity, UUID sellerId) {
+    public record CatalogueOrderRequest(UUID buyerId, Long listingId, Integer quantity, UUID sellerId,
+                                        String paymentMethod) {
     }
 
     @GetMapping("/garages/{garageId}/catalogue")
@@ -45,6 +46,7 @@ public class CatalogueController {
         }
         return ResponseEntity.ok(catalogueOrderService.orderFromCatalogue(
                 garageId, vehicleId, request.buyerId(), request.listingId(),
-                request.quantity() == null ? 1 : request.quantity(), request.sellerId()));
+                request.quantity() == null ? 1 : request.quantity(), request.sellerId(),
+                request.paymentMethod()));
     }
 }

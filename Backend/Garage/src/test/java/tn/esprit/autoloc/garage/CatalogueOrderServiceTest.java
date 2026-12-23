@@ -8,7 +8,9 @@ import tn.esprit.autoloc.garage.client.ListingsClient;
 import tn.esprit.autoloc.garage.client.OrderClient;
 import tn.esprit.autoloc.garage.client.VehicleClient;
 import tn.esprit.autoloc.garage.client.dto.BrandDto;
-import tn.esprit.autoloc.garage.client.dto.CreateOrderRequestDto;
+import tn.esprit.autoloc.garage.client.dto.CheckoutOrderRequestDto;
+import tn.esprit.autoloc.garage.client.dto.CheckoutOrderResponseDto;
+import tn.esprit.autoloc.garage.client.dto.PaymentDto;
 import tn.esprit.autoloc.garage.client.dto.ListingDto;
 import tn.esprit.autoloc.garage.client.dto.ListingPageDto;
 import tn.esprit.autoloc.garage.client.dto.ModelDto;
@@ -21,6 +23,7 @@ import tn.esprit.autoloc.garage.service.CatalogueOrderService;
 import tn.esprit.autoloc.garage.web.dto.PartsOrderResult;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -81,21 +84,28 @@ class CatalogueOrderServiceTest {
             return p;
         });
         when(partsOrderRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(orderClient.create(any())).thenReturn(new OrderDto(900L, buyer, new BigDecimal("160.00"),
-                "PENDING", "2026-12-10T18:00:00", List.of()));
+        when(orderClient.checkout(any())).thenReturn(new CheckoutOrderResponseDto(
+                new OrderDto(900L, buyer, new BigDecimal("160.00"), "PAID", "2026-12-10T18:00:00", List.of()),
+                new PaymentDto(77L, 900L, buyer, new BigDecimal("160.00"), "TND", "CARD",
+                        "SUCCESS", null, "ORDER-900", Instant.now()),
+                List.of("RES-900-2"),
+                "COMPLETED"));
     }
 
     @Test
     void ordersListingDiscoveredFromCatalogue() {
         PartsOrderResult result = service.orderFromCatalogue(garage.getId(), 1L, buyer, 2L, 2, seller);
 
-        ArgumentCaptor<CreateOrderRequestDto> sent = ArgumentCaptor.forClass(CreateOrderRequestDto.class);
-        verify(orderClient).create(sent.capture());
+        ArgumentCaptor<CheckoutOrderRequestDto> sent = ArgumentCaptor.forClass(CheckoutOrderRequestDto.class);
+        verify(orderClient).checkout(sent.capture());
+        assertThat(sent.getValue().buyerId()).isEqualTo(buyer);
+        assertThat(sent.getValue().paymentMethod()).isEqualTo("CARD");
+        assertThat(sent.getValue().items()).hasSize(1);
         assertThat(sent.getValue().items().get(0).listingId()).isEqualTo(2L);
-        assertThat(sent.getValue().items().get(0).titleSnapshot()).isEqualTo("Plaquettes de frein Peugeot 208");
-        assertThat(sent.getValue().items().get(0).unitPrice()).isEqualByComparingTo("80.00");
-        assertThat(sent.getValue().items().get(0).sellerId()).isEqualTo(seller);
+        assertThat(sent.getValue().items().get(0).quantity()).isEqualTo(2);
         assertThat(result.orderId()).isEqualTo(900L);
+        assertThat(result.status()).isEqualTo("CREATED");
+        assertThat(result.orderStatus()).isEqualTo("PAID");
         assertThat(result.totalAmount()).isEqualByComparingTo("160.00");
     }
 
@@ -104,7 +114,7 @@ class CatalogueOrderServiceTest {
         assertThatThrownBy(() -> service.orderFromCatalogue(garage.getId(), 1L, buyer, 2L, 1, null))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("sellerId");
-        verify(orderClient, never()).create(any());
+        verify(orderClient, never()).checkout(any());
     }
 
     @Test
@@ -117,7 +127,7 @@ class CatalogueOrderServiceTest {
         assertThatThrownBy(() -> service.orderFromCatalogue(garage.getId(), 1L, buyer, 2L, 1, seller))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("correspond");
-        verify(orderClient, never()).create(any());
+        verify(orderClient, never()).checkout(any());
     }
 
     @Test
@@ -125,7 +135,7 @@ class CatalogueOrderServiceTest {
         assertThatThrownBy(() -> service.orderFromCatalogue(garage.getId(), 1L, buyer, 2L, 6, seller))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Stock");
-        verify(orderClient, never()).create(any());
+        verify(orderClient, never()).checkout(any());
     }
 
     @Test

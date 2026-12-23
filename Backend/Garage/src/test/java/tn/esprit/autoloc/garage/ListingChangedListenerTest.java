@@ -5,10 +5,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageProperties;
-import tn.esprit.autoloc.garage.domain.Prepayment;
+import tn.esprit.autoloc.garage.domain.PartsOrder;
 import tn.esprit.autoloc.garage.messaging.ListingChangedListener;
 import tn.esprit.autoloc.garage.messaging.ProcessedEventRepository;
-import tn.esprit.autoloc.garage.repository.PrepaymentRepository;
+import tn.esprit.autoloc.garage.repository.PartsOrderRepository;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -25,62 +25,64 @@ import static org.mockito.Mockito.when;
 
 class ListingChangedListenerTest {
 
-    private PrepaymentRepository prepaymentRepository;
+    private PartsOrderRepository partsOrderRepository;
     private ProcessedEventRepository processedRepository;
     private ListingChangedListener listener;
-    private Prepayment prepayment;
+    private PartsOrder order;
 
     @BeforeEach
     void setUp() {
-        prepaymentRepository = mock(PrepaymentRepository.class);
+        partsOrderRepository = mock(PartsOrderRepository.class);
         processedRepository = mock(ProcessedEventRepository.class);
-        listener = new ListingChangedListener(prepaymentRepository, processedRepository,
+        listener = new ListingChangedListener(partsOrderRepository, processedRepository,
                 new ObjectMapper().findAndRegisterModules());
 
-        prepayment = new Prepayment();
-        prepayment.setGarageId(UUID.randomUUID());
-        prepayment.setServiceId(UUID.randomUUID());
-        prepayment.setVehicleId(1L);
-        prepayment.setListingId(2L);
-        prepayment.setBuyerId(UUID.randomUUID());
-        prepayment.setAmount(new BigDecimal("80.00"));
-        prepayment.setMethod("CARD");
-        prepayment.setStatus(Prepayment.Status.SUCCEEDED);
+        order = new PartsOrder();
+        order.setGarageId(UUID.randomUUID());
+        order.setVehicleId(1L);
+        order.setBuyerId(UUID.randomUUID());
+        order.setListingId(2L);
+        order.setTitleSnapshot("Plaquettes");
+        order.setSellerId(UUID.randomUUID());
+        order.setUnitPrice(new BigDecimal("80.00"));
+        order.setQuantity(1);
+        order.setTotalAmount(new BigDecimal("80.00"));
+        order.setStatus(PartsOrder.Status.CREATED);
 
-        when(prepaymentRepository.findAll()).thenReturn(List.of(prepayment));
-        when(prepaymentRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(partsOrderRepository.findByListingId(2L)).thenReturn(List.of(order));
+        when(partsOrderRepository.save(any())).thenAnswer(i -> i.getArgument(0));
     }
 
     @Test
-    void withdrawnListingRefundsLinkedPrepayment() throws Exception {
-        listener.onMessage(msg("{\"listingId\":2,\"titre\":\"Plaquettes\",\"availableStock\":0,\"active\":false}"));
+    void withdrawnListingCancelsLinkedOrder() throws Exception {
+        listener.onMessage(msg("{\"listingId\":2,\"title\":\"Plaquettes\",\"availableStock\":0,\"active\":false}"));
 
-        assertThat(prepayment.getStatus()).isEqualTo(Prepayment.Status.REFUNDED);
-        assertThat(prepayment.getFailureReason()).contains("retirée");
-        verify(prepaymentRepository).save(prepayment);
+        assertThat(order.getStatus()).isEqualTo(PartsOrder.Status.CANCELLED);
+        assertThat(order.getFailureReason()).contains("retirée");
+        verify(partsOrderRepository).save(order);
     }
 
     @Test
-    void zeroStockRefundsEvenWhenStillActive() throws Exception {
+    void zeroStockCancelsEvenWhenStillActive() throws Exception {
         listener.onMessage(msg("{\"listingId\":2,\"availableStock\":0,\"active\":true}"));
 
-        assertThat(prepayment.getStatus()).isEqualTo(Prepayment.Status.REFUNDED);
+        assertThat(order.getStatus()).isEqualTo(PartsOrder.Status.CANCELLED);
     }
 
     @Test
-    void healthyListingLeavesPrepaymentUntouched() throws Exception {
+    void healthyListingLeavesOrderUntouched() throws Exception {
         listener.onMessage(msg("{\"listingId\":2,\"availableStock\":5,\"active\":true}"));
 
-        assertThat(prepayment.getStatus()).isEqualTo(Prepayment.Status.SUCCEEDED);
-        verify(prepaymentRepository, never()).save(any());
+        assertThat(order.getStatus()).isEqualTo(PartsOrder.Status.CREATED);
+        verify(partsOrderRepository, never()).save(any());
     }
 
     @Test
-    void otherListingDoesNotAffectThisPrepayment() throws Exception {
+    void otherListingDoesNotAffectThisOrder() throws Exception {
         listener.onMessage(msg("{\"listingId\":999,\"availableStock\":0,\"active\":false}"));
 
-        assertThat(prepayment.getStatus()).isEqualTo(Prepayment.Status.SUCCEEDED);
-        verify(prepaymentRepository, never()).save(any());
+        assertThat(order.getStatus()).isEqualTo(PartsOrder.Status.CREATED);
+        verify(partsOrderRepository, never()).save(any());
     }
 
     @Test
@@ -90,7 +92,7 @@ class ListingChangedListenerTest {
         listener.onMessage(msg("{\"eventId\":\"" + eventId + "\",\"type\":\"LISTING_CHANGED\","
                 + "\"payload\":{\"listingId\":2,\"availableStock\":0,\"active\":false}}"));
 
-        assertThat(prepayment.getStatus()).isEqualTo(Prepayment.Status.REFUNDED);
+        assertThat(order.getStatus()).isEqualTo(PartsOrder.Status.CANCELLED);
         verify(processedRepository).save(any());
     }
 
@@ -100,15 +102,15 @@ class ListingChangedListenerTest {
         when(processedRepository.existsById(eventId)).thenReturn(true);
         listener.onMessage(msg("{\"eventId\":\"" + eventId + "\",\"payload\":{\"listingId\":2,\"active\":false}}"));
 
-        assertThat(prepayment.getStatus()).isEqualTo(Prepayment.Status.SUCCEEDED);
-        verify(prepaymentRepository, never()).save(any());
+        assertThat(order.getStatus()).isEqualTo(PartsOrder.Status.CREATED);
+        verify(partsOrderRepository, never()).save(any());
     }
 
     @Test
-    void eventWithoutListingIdIsRejectedSoItDeadLetters() {
+    void eventWithoutListingIdIsRejected() {
         assertThatThrownBy(() -> listener.onMessage(msg("{\"availableStock\":3}")))
                 .isInstanceOf(IllegalArgumentException.class);
-        verify(prepaymentRepository, never()).save(any());
+        verify(partsOrderRepository, never()).save(any());
     }
 
     private static Message msg(String body) {

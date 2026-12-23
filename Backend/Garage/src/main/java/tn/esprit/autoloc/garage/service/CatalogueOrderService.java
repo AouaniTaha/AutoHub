@@ -12,12 +12,12 @@ import tn.esprit.autoloc.garage.client.OrderClient;
 import tn.esprit.autoloc.garage.client.VehicleClient;
 import tn.esprit.autoloc.garage.client.VehicleNotFoundException;
 import tn.esprit.autoloc.garage.client.dto.BrandDto;
-import tn.esprit.autoloc.garage.client.dto.CreateOrderRequestDto;
+import tn.esprit.autoloc.garage.client.dto.CheckoutItemRequestDto;
+import tn.esprit.autoloc.garage.client.dto.CheckoutOrderRequestDto;
+import tn.esprit.autoloc.garage.client.dto.CheckoutOrderResponseDto;
 import tn.esprit.autoloc.garage.client.dto.ListingDto;
 import tn.esprit.autoloc.garage.client.dto.ListingPageDto;
 import tn.esprit.autoloc.garage.client.dto.ModelDto;
-import tn.esprit.autoloc.garage.client.dto.OrderDto;
-import tn.esprit.autoloc.garage.client.dto.OrderItemRequestDto;
 import tn.esprit.autoloc.garage.client.dto.VehicleDto;
 import tn.esprit.autoloc.garage.domain.Garage;
 import tn.esprit.autoloc.garage.domain.PartsOrder;
@@ -27,6 +27,7 @@ import tn.esprit.autoloc.garage.web.dto.PartsOrderResult;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -34,16 +35,17 @@ import java.util.UUID;
  *
  * <p>Garage resolves the listing from LISTINGS (price, title, seller), verifies it
  * actually fits the vehicle's brand/model/year, checks the garage serves that
- * brand, then hands the purchase to ORDER.
- *
- * <p>LISTINGS types {@code sellerId} as a free string ({@code "user-1"}) while ORDER
- * requires a UUID. Garage cannot invent that mapping: the caller must supply the
- * seller's UUID when LISTINGS' value is not one, and the response says so.
+ * brand, then hands the purchase to ORDER's Saga checkout
+ * ({@code POST /api/orders/checkout}). That endpoint reserves the stock in
+ * LISTINGS, charges PAYMENT against the real order, and compensates on failure.
+ * Garage never sends a synthetic order id to PAYMENT: PAYMENT now validates the
+ * order and its reserved listings.
  */
 @Service
 public class CatalogueOrderService {
 
     private static final Logger log = LoggerFactory.getLogger(CatalogueOrderService.class);
+    private static final Set<String> PAYMENT_METHODS = Set.of("CASH", "CARD", "ONLINE");
 
     private final GarageRepository garageRepository;
     private final PartsOrderRepository partsOrderRepository;
@@ -63,11 +65,26 @@ public class CatalogueOrderService {
         this.orderClient = orderClient;
     }
 
-    @Transactional
     public PartsOrderResult orderFromCatalogue(UUID garageId, long vehicleId, UUID buyerId,
                                                long listingId, int quantity, UUID sellerIdOverride) {
+        return orderFromCatalogue(garageId, vehicleId, buyerId, listingId, quantity,
+                sellerIdOverride, "CARD");
+    }
+
+    @Transactional
+    public PartsOrderResult orderFromCatalogue(UUID garageId, long vehicleId, UUID buyerId,
+                                               long listingId, int quantity, UUID sellerIdOverride,
+                                               String paymentMethod) {
         if (quantity < 1) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "quantity doit être au moins 1");
+        }
+        if (buyerId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "buyerId est obligatoire");
+        }
+        String method = paymentMethod == null ? "CARD" : paymentMethod.trim().toUpperCase(Locale.ROOT);
+        if (!PAYMENT_METHODS.contains(method)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "paymentMethod doit être CASH, CARD ou ONLINE");
         }
 
         Garage garage = garageRepository.findById(garageId)
@@ -123,11 +140,18 @@ public class CatalogueOrderService {
         partsOrder = partsOrderRepository.saveAndFlush(partsOrder);
 
         try {
-            OrderDto order = orderClient.create(new CreateOrderRequestDto(buyerId,
-                    List.of(new OrderItemRequestDto(listing.id(), listing.titre(), sellerId,
-                            listing.prix(), quantity))));
-            partsOrder.setOrderId(order.id());
-            partsOrder.setStatus(PartsOrder.Status.CREATED);
+            CheckoutOrderResponseDto response = orderClient.checkout(new CheckoutOrderRequestDto(
+                    buyerId, method, List.of(new CheckoutItemRequestDto(listing.id(), quantity))));
+            if (response == null || response.order() == null || response.order().id() == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "ORDER a renvoyé une réponse vide");
+            }
+            partsOrder.setOrderId(response.order().id());
+            String outcome = response.sagaOutcome();
+            boolean paid = "COMPLETED".equalsIgnoreCase(outcome);
+            partsOrder.setStatus(paid ? PartsOrder.Status.CREATED : PartsOrder.Status.FAILED);
+            if (!paid) {
+                partsOrder.setFailureReason("Paiement non accepté (" + outcome + ")");
+            }
         } catch (FeignException e) {
             if (e.status() == 400 || e.status() == 409) {
                 partsOrder.setStatus(PartsOrder.Status.FAILED);
@@ -141,7 +165,8 @@ public class CatalogueOrderService {
         }
 
         return new PartsOrderResult(partsOrder.getId(), garageId.toString(), vehicleId,
-                brand.name(), model.name(), partsOrder.getOrderId(), "PENDING",
+                brand.name(), model.name(), partsOrder.getOrderId(),
+                partsOrder.getStatus() == PartsOrder.Status.CREATED ? "PAID" : "FAILED",
                 partsOrder.getTitleSnapshot(), partsOrder.getUnitPrice(), partsOrder.getQuantity(),
                 partsOrder.getTotalAmount(), partsOrder.getStatus().name(), partsOrder.getFailureReason());
     }

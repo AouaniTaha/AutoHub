@@ -35,6 +35,10 @@ public class OutboxMessage {
     @Column(name = "sent_at")
     private Instant sentAt;
 
+    /** Bearer token captured at request time so async Feign calls can propagate it. */
+    @Column(name = "auth_token", length = 4000)
+    private String authToken;
+
     public OutboxMessage() {
     }
 
@@ -53,4 +57,6 @@ public class OutboxMessage {
     public Instant getCreatedAt() { return createdAt; }
     public Instant getSentAt() { return sentAt; }
     public void setSentAt(Instant sentAt) { this.sentAt = sentAt; }
+    public String getAuthToken() { return authToken; }
+    public void setAuthToken(String authToken) { this.authToken = authToken; }
 }

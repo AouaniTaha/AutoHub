@@ -2,6 +2,9 @@ package tn.esprit.autoloc.garage.messaging;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tn.esprit.autoloc.garage.config.RabbitConfig;
@@ -31,8 +34,13 @@ public class OutboxWriter {
         UUID eventId = UUID.randomUUID();
         try {
             EventEnvelope envelope = new EventEnvelope(eventId, eventType, Instant.now(), 1, payload);
-            repository.save(new OutboxMessage(eventId, routingKey, eventType,
-                    objectMapper.writeValueAsString(envelope), Instant.now()));
+            OutboxMessage message = new OutboxMessage(eventId, routingKey, eventType,
+                    objectMapper.writeValueAsString(envelope), Instant.now());
+            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+            if (auth instanceof JwtAuthenticationToken jwtAuth) {
+                message.setAuthToken(jwtAuth.getToken().getTokenValue());
+            }
+            repository.save(message);
         } catch (Exception e) {
             throw new IllegalStateException("Could not serialize event " + eventType, e);
         }

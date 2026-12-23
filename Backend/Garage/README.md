@@ -109,3 +109,66 @@ Two instances, both registered and distinguishable:
 
     8085=200 8086=200
     X-Garage-Instance: 8085 / 8086
+
+## Intégrations inter-services (synchrone + asynchrone)
+
+### Synchrones (OpenFeign, résolution Eureka + circuit breaker)
+
+| Méthode | Route | Services appelés | Rôle |
+| --- | --- | --- | --- |
+| GET | `/api/garages/{id}/service-eligibility?vehicleId=` | VEHICLES | Services éligibles pour le véhicule |
+| GET | `/api/garages/{id}/service-recommendations?vehicleId=` | VEHICLES | Recommandations d'entretien selon kilométrage |
+| POST | `/api/garages/{id}/parts-orders?vehicleId=` | VEHICLES + ORDER | Commande pièce liée à un véhicule |
+| POST | `/api/garages/{id}/services/{sid}/bookings?vehicleId=` | VEHICLES + APPOINTMENT | Réservation d'un service |
+| GET | `/api/garages/{id}/catalogue?vehicleId=` | VEHICLES + LISTINGS | Pièces compatibles (filtre année local) |
+| POST | `/api/garages/{id}/catalogue/orders?vehicleId=` | VEHICLES + LISTINGS + ORDER checkout | Achat + réservation stock + paiement (Saga ORDER→PAYMENT) |
+
+### Asynchrones (RabbitMQ)
+
+| Sens | Événement | Queue / échange | Effet métier |
+| --- | --- | --- | --- |
+| Consomme | `appointment.completed` | `autohub.appointments` | Enregistre l'intervention dans l'activité du garage (enrichissement via APPOINTMENT) |
+| Consomme | `appointment.cancelled` | `autohub.appointments` | Enregistre l'annulation (idempotent par `appointmentId`/`eventId`) |
+| Consomme | `listing.changed` | `autohub.order.exchange` | Annule les commandes pièces en cours si l'annonce est retirée/en rupture |
+| Publie | `garage.service.updated` | `autohub.events` | Outbox transactionnel sur changement de prix/durée |
+
+Producteur d'événements : outbox (`outbox_messages`) relayée toutes les 2 s par `OutboxRelay`.
+Consommateurs idempotents : `processed_events` (clé `eventId`) et contrôle métier.
+
+### Variables d'environnement utiles
+
+`EUREKA_SERVERS`, `MY_IP`, `DB_URL/DB_USER/DB_PASSWORD`, `RABBITMQ_HOST/RABBITMQ_USER/RABBITMQ_PASSWORD`,
+`VEHICLE_URL`, `ORDER_URL`, `APPOINTMENT_URL`, `LISTINGS_URL` (vides = résolution Eureka),
+`KEYCLOAK_ISSUER_URI`, `SECURITY_ENABLED`.
+
+## Sécurité Keycloak
+
+La sécurité est activée via `SECURITY_ENABLED=true`. Le service est un *resource server* OIDC :
+
+- `SecurityConfig` exige un JWT Keycloak ; les rôles `realm_access.roles` sont convertis en `ROLE_<ROLE>`.
+- Endpoints publics : `/actuator/**`, `/v3/api-docs/**`, `/swagger-ui/**`, et GET `/api/garages/**`.
+- DELETE garage réservé au rôle `ADMIN` ; les autres mutations exigent un utilisateur authentifié.
+- `FeignAuthConfig` propage le jeton Bearer vers les appels synchrones.
+- `OutboxWriter` / `OutboxRelay` propagent le jeton dans l'en-tête `Authorization` des messages RabbitMQ ;
+  `AsyncTokenContext` le restaure côté consommateur pour les appels Feign induits.
+
+Realm fourni : `keycloak/realm-export.json` (realm `autohub`, client public `autohub-client`,
+rôles `CUSTOMER`, `MECHANIC`, `SHOP`, `GARAGE`, `ADMIN`, utilisateurs de test `customer/customer`,
+`garage/garage`, `admin/admin`).
+
+## Docker / Docker Compose
+
+- `Backend/Garage/Dockerfile` : build multi-étages (Maven + JRE 17 Alpine).
+- `docker-compose.yml` (racine) : `mysql`, `rabbitmq`, `eureka-server`, `keycloak`, `garage`
+  sur le réseau `autohub-net`, avec volumes nommés et `depends_on` sur les healthchecks.
+- `keycloak/realm-export.json` importé au démarrage (`--import-realm`).
+
+```bash
+docker compose up --build -d
+# API Garage via Gateway ou directement : http://localhost:8085
+# Eureka : http://localhost:8761
+# Keycloak : http://localhost:8080 (admin/admin), issuer http://keycloak:8080/realms/autohub
+```
+
+Note d'issue OIDC : dans le realm, l'`iss` des jetons est `http://keycloak:8080/realms/autohub`.
+Ajoutez `127.0.0.1 keycloak` dans le fichier `hosts` de la machine pour obtenir un jeton avec le même issuer.
