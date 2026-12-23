@@ -14,6 +14,9 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
     List<Appointment> findByCustomerId(UUID customerId);
     List<Appointment> findByGarageId(Long garageId);
     List<Appointment> findByStatus(AppointmentStatus status);
+    List<Appointment> findByOrderId(Long orderId);
+    List<Appointment> findByStatusAndGarageId(AppointmentStatus status, Long garageId);
+    List<Appointment> findByStatusAndServiceNameIgnoreCase(AppointmentStatus status, String serviceName);
 
     @Query("""
             SELECT CASE WHEN COUNT(a) > 0 THEN true ELSE false END

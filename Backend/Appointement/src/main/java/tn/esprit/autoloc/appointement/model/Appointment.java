@@ -45,6 +45,14 @@ public class Appointment {
     @Builder.Default
     private int rescheduleCount = 0;
 
+    private Long orderId;
+
+    @Enumerated(EnumType.STRING)
+    @Builder.Default
+    private PartsStatus partsStatus = PartsStatus.NONE;
+
+    private String notice;
+
     @Version
     private long version;
 

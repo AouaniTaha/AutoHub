@@ -1,5 +1,6 @@
 package tn.esprit.autoloc.appointement.client;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import tn.esprit.autoloc.appointement.dto.GarageServiceDto;
 import tn.esprit.autoloc.appointement.dto.SlotAlternativeDto;
@@ -14,6 +15,7 @@ import java.util.List;
  * Remplacer plus tard par un client Eureka (lb://GARAGE).
  */
 @Component
+@ConditionalOnProperty(name = "autohub.clients.mode", havingValue = "stub", matchIfMissing = true)
 public class StubGarageClient implements GarageClient {
 
     @Override
@@ -67,13 +69,13 @@ public class StubGarageClient implements GarageClient {
         return List.of(
                 GarageServiceDto.builder()
                         .garageId(garageId).serviceId(7L).name("Vidange")
-                        .type("OIL_CHANGE").price(new BigDecimal("80.00")).build(),
+                        .type("OIL_CHANGE").price(new BigDecimal("80.00")).durationMin(60).build(),
                 GarageServiceDto.builder()
                         .garageId(garageId).serviceId(8L).name("Freins")
-                        .type("BRAKES").price(new BigDecimal("220.00")).build(),
+                        .type("BRAKES").price(new BigDecimal("220.00")).durationMin(90).build(),
                 GarageServiceDto.builder()
                         .garageId(garageId).serviceId(9L).name("Pneus")
-                        .type("TIRES").price(new BigDecimal("350.00")).build()
+                        .type("TIRES").price(new BigDecimal("350.00")).durationMin(45).build()
         );
     }
 }

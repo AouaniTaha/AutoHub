@@ -28,6 +28,10 @@ public class RecommendationService {
     private final GarageClient garageClient;
 
     public RecommendationsResponse recommend(Long vehicleId, boolean forceVehicleDown) {
+        return recommend(vehicleId, 1L, forceVehicleDown);
+    }
+
+    public RecommendationsResponse recommend(Long vehicleId, Long garageId, boolean forceVehicleDown) {
         Optional<VehicleInfoDto> vehicleOpt = vehicleGateway.getVehicle(vehicleId, forceVehicleDown);
 
         if (vehicleOpt.isEmpty()) {
@@ -43,12 +47,23 @@ public class RecommendationService {
         List<MaintenanceRecordDto> records =
                 vehicleGateway.getMaintenanceRecords(vehicleId, forceVehicleDown);
         Map<String, MaintenanceRecordDto> lastByType = records.stream()
+                .filter(r -> r.getType() != null)
                 .collect(Collectors.toMap(
                         MaintenanceRecordDto::getType,
                         Function.identity(),
-                        (a, b) -> a.getDoneAt().isAfter(b.getDoneAt()) ? a : b));
+                        (a, b) -> {
+                            if (a.getDoneAt() == null) {
+                                return b;
+                            }
+                            if (b.getDoneAt() == null) {
+                                return a;
+                            }
+                            return a.getDoneAt().isAfter(b.getDoneAt()) ? a : b;
+                        }));
 
-        Map<String, GarageServiceDto> catalogByType = garageClient.getServiceCatalog(1L).stream()
+        Long targetGarageId = garageId != null ? garageId : 1L;
+        Map<String, GarageServiceDto> catalogByType = garageClient.getServiceCatalog(targetGarageId).stream()
+                .filter(s -> s.getType() != null)
                 .collect(Collectors.toMap(GarageServiceDto::getType, Function.identity(), (a, b) -> a));
 
         List<ServiceRecommendationDto> recommendations = new ArrayList<>();

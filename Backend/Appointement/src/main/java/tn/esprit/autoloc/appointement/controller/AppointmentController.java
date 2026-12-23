@@ -10,9 +10,11 @@ import tn.esprit.autoloc.appointement.dto.CancelRequest;
 import tn.esprit.autoloc.appointement.dto.RecommendationsResponse;
 import tn.esprit.autoloc.appointement.dto.RescheduleRequest;
 import tn.esprit.autoloc.appointement.dto.SlotAlternativeDto;
+import tn.esprit.autoloc.appointement.dto.VerifiedBookingRequest;
 import tn.esprit.autoloc.appointement.model.Appointment;
 import tn.esprit.autoloc.appointement.model.AppointmentHistory;
 import tn.esprit.autoloc.appointement.model.OutboxEvent;
+import tn.esprit.autoloc.appointement.model.ProcessedEvent;
 import tn.esprit.autoloc.appointement.service.AppointmentService;
 import tn.esprit.autoloc.appointement.service.RecommendationService;
 
@@ -32,6 +34,18 @@ public class AppointmentController {
         return ResponseEntity.status(HttpStatus.CREATED).body(appointmentService.book(request));
     }
 
+    /**
+     * S3 — réservation vérifiée et chiffrée côté serveur (appel sync VEHICLE + GARAGE).
+     * forceVehicleDown=true simule une panne Vehicle → repli gracieux (vehicleVerified=false).
+     */
+    @PostMapping("/book-verified")
+    public ResponseEntity<Appointment> bookVerified(
+            @Valid @RequestBody VerifiedBookingRequest request,
+            @RequestParam(defaultValue = "false") boolean forceVehicleDown) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(appointmentService.bookVerified(request, forceVehicleDown));
+    }
+
     @GetMapping
     public ResponseEntity<List<Appointment>> getAll() {
         return ResponseEntity.ok(appointmentService.getAll());
@@ -46,11 +60,24 @@ public class AppointmentController {
         return ResponseEntity.ok(appointmentService.getOutbox());
     }
 
+    @GetMapping("/processed-events")
+    public ResponseEntity<List<ProcessedEvent>> processedEvents() {
+        return ResponseEntity.ok(appointmentService.getProcessedEvents());
+    }
+
+    @PatchMapping("/{id}/link-order")
+    public ResponseEntity<Appointment> linkOrder(@PathVariable UUID id,
+                                                 @RequestParam Long orderId,
+                                                 @RequestParam(required = false) UUID changedBy) {
+        return ResponseEntity.ok(appointmentService.linkOrder(id, orderId, changedBy));
+    }
+
     @GetMapping("/recommendations")
     public ResponseEntity<RecommendationsResponse> recommendations(
             @RequestParam Long vehicleId,
+            @RequestParam(defaultValue = "1") Long garageId,
             @RequestParam(defaultValue = "false") boolean forceVehicleDown) {
-        return ResponseEntity.ok(recommendationService.recommend(vehicleId, forceVehicleDown));
+        return ResponseEntity.ok(recommendationService.recommend(vehicleId, garageId, forceVehicleDown));
     }
 
     @GetMapping("/{id}")

@@ -1,5 +1,6 @@
 package tn.esprit.autoloc.appointement.client;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import tn.esprit.autoloc.appointement.dto.MaintenanceRecordDto;
 import tn.esprit.autoloc.appointement.dto.VehicleInfoDto;
@@ -12,6 +13,7 @@ import java.util.List;
  * Remplacer plus tard par un client Eureka (lb://VEHICLE).
  */
 @Component
+@ConditionalOnProperty(name = "autohub.clients.mode", havingValue = "stub", matchIfMissing = true)
 public class StubVehicleClient implements VehicleClient {
 
     @Override

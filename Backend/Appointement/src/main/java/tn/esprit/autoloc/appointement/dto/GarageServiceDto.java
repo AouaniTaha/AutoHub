@@ -17,4 +17,5 @@ public class GarageServiceDto {
     private String name;
     private String type;
     private BigDecimal price;
+    private Integer durationMin;
 }

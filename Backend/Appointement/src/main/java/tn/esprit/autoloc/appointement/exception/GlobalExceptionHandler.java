@@ -14,12 +14,23 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handleNotFound(ResourceNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiErrorResponse.builder()
+                .code("NOT_FOUND")
+                .message(ex.getMessage())
+                .build());
+    }
+
     @ExceptionHandler(SlotTakenException.class)
     public ResponseEntity<ApiErrorResponse> handleSlotTaken(SlotTakenException ex) {
+        String alternativesUrl = ex.getAppointmentId() != null
+                ? "/api/appointments/" + ex.getAppointmentId() + "/alternatives"
+                : null;
         return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiErrorResponse.builder()
                 .code("SLOT_TAKEN")
                 .message(ex.getMessage())
-                .alternativesUrl("/api/appointments/" + ex.getAppointmentId() + "/alternatives")
+                .alternativesUrl(alternativesUrl)
                 .alternatives(ex.getAlternatives())
                 .build());
     }
