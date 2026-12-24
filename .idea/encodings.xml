@@ -4,11 +4,13 @@
     <file url="file://$PROJECT_DIR$/Appointement/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/Backend/Appointement/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/Backend/Garage/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/Backend/Gateway/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/Backend/Listings/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/Backend/Order/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/Backend/Payment/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/Backend/User/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/Backend/Vehicle/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/Backend/config-server/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/Backend/eureka-server/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/Backend/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/Garage/src/main/java" charset="UTF-8" />

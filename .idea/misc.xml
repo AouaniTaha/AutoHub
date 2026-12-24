@@ -21,7 +21,20 @@
         <option value="$PROJECT_DIR$/Backend/Order/pom.xml" />
         <option value="$PROJECT_DIR$/Backend/Payment/pom.xml" />
         <option value="$PROJECT_DIR$/Backend/Vehicle/pom.xml" />
+        <option value="$PROJECT_DIR$/Backend/Gateway/pom.xml" />
+        <option value="$PROJECT_DIR$/Backend/config-server/pom.xml" />
       </list>
+    </option>
+    <option name="ignoredFiles">
+      <set>
+        <option value="$PROJECT_DIR$/Backend/Appointement/pom.xml" />
+        <option value="$PROJECT_DIR$/Backend/Garage/pom.xml" />
+        <option value="$PROJECT_DIR$/Backend/Gateway/pom.xml" />
+        <option value="$PROJECT_DIR$/Backend/Listings/pom.xml" />
+        <option value="$PROJECT_DIR$/Backend/Order/pom.xml" />
+        <option value="$PROJECT_DIR$/Backend/Payment/pom.xml" />
+        <option value="$PROJECT_DIR$/Backend/config-server/pom.xml" />
+      </set>
     </option>
   </component>
   <component name="ProjectRootManager" version="2" project-jdk-name="openjdk-26" project-jdk-type="JavaSDK">
