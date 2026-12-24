@@ -1,0 +1,91 @@
+{
+  "info": {
+    "name": "AutoHub - User and Vehicle API + Events",
+    "description": "Gateway-based checks for User and Vehicle endpoints. RabbitMQ management requests require the management plugin and broker credentials. Set collection variables before running.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "gateway", "value": "http://100.67.163.37:8090" },
+    { "key": "rabbitApi", "value": "http://localhost:15672/api" },
+    { "key": "rabbitUser", "value": "guest" },
+    { "key": "rabbitPassword", "value": "guest" },
+    { "key": "userId", "value": "1" },
+    { "key": "userUuid", "value": "550e8400-e29b-41d4-a716-446655440001" },
+    { "key": "vehicleId", "value": "1" },
+    { "key": "vehicleVin", "value": "" },
+    { "key": "vehiclePlate", "value": "" },
+    { "key": "modelId", "value": "1" },
+    { "key": "brandId", "value": "1" },
+    { "key": "ownerId", "value": "1" },
+    { "key": "buyerId", "value": "2" },
+    { "key": "orderId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "User service",
+      "item": [
+        { "name": "Status", "request": { "method": "GET", "url": "{{gateway}}/api/users/status" } },
+        { "name": "List users", "request": { "method": "GET", "url": "{{gateway}}/api/users" } },
+        { "name": "Get user", "request": { "method": "GET", "url": "{{gateway}}/api/users/{{userId}}" } },
+        { "name": "Create user", "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) { const u = pm.response.json(); pm.collectionVariables.set('userId', u.id); pm.collectionVariables.set('ownerId', u.id); pm.collectionVariables.set('userUuid', u.uuid); }"] } }], "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"firstName\": \"Postman\",\n  \"lastName\": \"Tester\",\n  \"email\": \"postman.{{$timestamp}}@example.com\",\n  \"phone\": \"+21612345678\",\n  \"address\": \"Tunis\",\n  \"active\": true,\n  \"suspended\": false\n}" }, "url": "{{gateway}}/api/users" } },
+        { "name": "User dashboard (calls Vehicle and other services)", "request": { "method": "GET", "url": "{{gateway}}/api/users/{{userId}}/dashboard" } },
+        { "name": "Seller reputation", "request": { "method": "GET", "url": "{{gateway}}/api/users/{{userId}}/reputation" } },
+        { "name": "Suspend user (publishes user.suspended)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"reason\":\"Postman integration test\"}" }, "url": "{{gateway}}/api/users/{{userId}}/suspend" } },
+        { "name": "Activate user", "request": { "method": "POST", "url": "{{gateway}}/api/users/{{userId}}/activate" } },
+        { "name": "Update user", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"firstName\": \"John\",\n  \"lastName\": \"Doe Updated\",\n  \"email\": \"john.updated@example.com\",\n  \"phone\": \"+21612345678\",\n  \"address\": \"Tunis\",\n  \"active\": true,\n  \"suspended\": false\n}" }, "url": "{{gateway}}/api/users/{{userId}}" } },
+        { "name": "Delete user (destructive; use a test-created user)", "request": { "method": "DELETE", "url": "{{gateway}}/api/users/{{userId}}" } }
+      ]
+    },
+    {
+      "name": "Vehicle service",
+      "item": [
+        { "name": "Status", "request": { "method": "GET", "url": "{{gateway}}/api/vehicles/status" } },
+        { "name": "List vehicles", "request": { "method": "GET", "url": "{{gateway}}/api/vehicles" } },
+        { "name": "Get vehicle", "request": { "method": "GET", "url": "{{gateway}}/api/vehicles/{{vehicleId}}" } },
+        { "name": "Vehicles by owner", "request": { "method": "GET", "url": "{{gateway}}/api/vehicles/owner/{{ownerId}}" } },
+        { "name": "Vehicles by model", "request": { "method": "GET", "url": "{{gateway}}/api/vehicles/model/{{modelId}}" } },
+        { "name": "Available vehicles", "request": { "method": "GET", "url": "{{gateway}}/api/vehicles/available" } },
+        { "name": "Vehicles by status", "request": { "method": "GET", "url": "{{gateway}}/api/vehicles/status/PUBLISHED" } },
+        { "name": "Create vehicle (use a unique VIN and existing modelId)", "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) { const v = pm.response.json(); pm.collectionVariables.set('vehicleId', v.id); pm.collectionVariables.set('vehicleVin', v.vin); pm.collectionVariables.set('vehiclePlate', v.licensePlate); }"] } }], "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"vin\": \"POSTMAN-{{$timestamp}}\",\n  \"licensePlate\": \"PM-{{$timestamp}}\",\n  \"mileage\": 10000,\n  \"price\": 25000,\n  \"color\": \"Blue\",\n  \"description\": \"Postman workflow test vehicle\",\n  \"available\": true,\n  \"ownerId\": {{ownerId}},\n  \"modelId\": {{modelId}}\n}" }, "url": "{{gateway}}/api/vehicles" } },
+        { "name": "Publish vehicle (requires draft, owner, User service online)", "request": { "method": "POST", "url": "{{gateway}}/api/vehicles/{{vehicleId}}/publish" } },
+        { "name": "Find compatible parts (calls Listings)", "request": { "method": "GET", "url": "{{gateway}}/api/vehicles/{{vehicleId}}/compatible-parts?etat=NEUF&prixMax=500" } },
+        { "name": "Reserve vehicle (calls User, Order, Payment)", "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 200) { const r = pm.response.json(); pm.collectionVariables.set('orderId', r.orderId); }"] } }], "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"buyerId\":{{buyerId}},\"depositAmount\":500}" }, "url": "{{gateway}}/api/vehicles/{{vehicleId}}/reserve" } },
+        { "name": "Book inspection (calls Garage and Appointment)", "request": { "method": "POST", "url": "{{gateway}}/api/vehicles/{{vehicleId}}/inspection" } },
+        { "name": "Withdraw vehicle", "request": { "method": "POST", "url": "{{gateway}}/api/vehicles/{{vehicleId}}/withdraw" } },
+        { "name": "Set availability", "request": { "method": "PATCH", "url": "{{gateway}}/api/vehicles/{{vehicleId}}/availability?available=true" } },
+        { "name": "Update vehicle", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"vin\": \"{{vehicleVin}}\",\n  \"licensePlate\": \"{{vehiclePlate}}\",\n  \"mileage\": 19000,\n  \"price\": 24000,\n  \"color\": \"White\",\n  \"available\": true,\n  \"ownerId\": {{ownerId}},\n  \"modelId\": {{modelId}}\n}" }, "url": "{{gateway}}/api/vehicles/{{vehicleId}}" } },
+        { "name": "Delete vehicle (destructive; use a test-created vehicle)", "request": { "method": "DELETE", "url": "{{gateway}}/api/vehicles/{{vehicleId}}" } }
+      ]
+    },
+    {
+      "name": "Vehicle catalog (Brands and Models)",
+      "item": [
+        { "name": "List brands", "request": { "method": "GET", "url": "{{gateway}}/api/brands" } },
+        { "name": "Create brand", "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) { pm.collectionVariables.set('brandId', pm.response.json().id); }"] } }], "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"name\":\"Postman {{$timestamp}}\",\"country\":\"Test\",\"description\":\"Postman test brand\"}" }, "url": "{{gateway}}/api/brands" } },
+        { "name": "Get brand", "request": { "method": "GET", "url": "{{gateway}}/api/brands/{{brandId}}" } },
+        { "name": "Update brand", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"name\":\"Toyota\",\"country\":\"Japan\",\"description\":\"Updated by Postman\"}" }, "url": "{{gateway}}/api/brands/{{brandId}}" } },
+        { "name": "List models", "request": { "method": "GET", "url": "{{gateway}}/api/models" } },
+        { "name": "Create model", "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) { pm.collectionVariables.set('modelId', pm.response.json().id); }"] } }], "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"name\":\"Postman Model {{$timestamp}}\",\"year\":\"2025\",\"fuelType\":\"Petrol\",\"transmission\":\"Automatic\",\"engineCapacity\":1600,\"brandId\":{{brandId}}}" }, "url": "{{gateway}}/api/models" } },
+        { "name": "Get model", "request": { "method": "GET", "url": "{{gateway}}/api/models/{{modelId}}" } },
+        { "name": "Models by brand", "request": { "method": "GET", "url": "{{gateway}}/api/models/brand/{{brandId}}" } },
+        { "name": "Update model", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"name\":\"Corolla\",\"year\":\"2022\",\"fuelType\":\"Hybrid\",\"transmission\":\"Automatic\",\"engineCapacity\":1800,\"brandId\":{{brandId}}}" }, "url": "{{gateway}}/api/models/{{modelId}}" } },
+        { "name": "Delete model (destructive; use a test-created model)", "request": { "method": "DELETE", "url": "{{gateway}}/api/models/{{modelId}}" } },
+        { "name": "Delete brand (destructive; use a test-created brand)", "request": { "method": "DELETE", "url": "{{gateway}}/api/brands/{{brandId}}" } }
+      ]
+    },
+    {
+      "name": "RabbitMQ events (management API required)",
+      "description": "Set rabbitApi to the broker management endpoint. These publish test messages to autohub.events; use test IDs and inspect User/Vehicle state afterward.",
+      "item": [
+        { "name": "Create temporary event capture queue", "request": { "method": "PUT", "auth": { "type": "basic", "basic": [{ "key": "username", "value": "{{rabbitUser}}" }, { "key": "password", "value": "{{rabbitPassword}}" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"durable\":false,\"auto_delete\":true,\"arguments\":{}}" }, "url": "{{rabbitApi}}/queues/%2F/postman.autohub.capture" } },
+        { "name": "Bind capture queue to AutoHub events", "request": { "method": "POST", "auth": { "type": "basic", "basic": [{ "key": "username", "value": "{{rabbitUser}}" }, { "key": "password", "value": "{{rabbitPassword}}" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"routing_key\":\"#\",\"arguments\":{}}" }, "url": "{{rabbitApi}}/bindings/%2F/e/autohub.events/q/postman.autohub.capture" } },
+        { "name": "Read captured outbound events", "request": { "method": "POST", "auth": { "type": "basic", "basic": [{ "key": "username", "value": "{{rabbitUser}}" }, { "key": "password", "value": "{{rabbitPassword}}" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"count\":25,\"ackmode\":\"ack_requeue_false\",\"encoding\":\"auto\"}" }, "url": "{{rabbitApi}}/queues/%2F/postman.autohub.capture/get" } },
+        { "name": "Delete temporary event capture queue", "request": { "method": "DELETE", "auth": { "type": "basic", "basic": [{ "key": "username", "value": "{{rabbitUser}}" }, { "key": "password", "value": "{{rabbitPassword}}" }] }, "url": "{{rabbitApi}}/queues/%2F/postman.autohub.capture" } },
+        { "name": "Publish vehicle.status.changed (tests User sales consumer)", "request": { "method": "POST", "auth": { "type": "basic", "basic": [{ "key": "username", "value": "{{rabbitUser}}" }, { "key": "password", "value": "{{rabbitPassword}}" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"properties\": {\"content_type\":\"application/json\"},\n  \"routing_key\": \"vehicle.status.changed\",\n  \"payload\": \"{\\\"eventId\\\":\\\"{{$guid}}\\\",\\\"vehicleId\\\":{{vehicleId}},\\\"ownerId\\\":{{ownerId}},\\\"previousStatus\\\":\\\"PUBLISHED\\\",\\\"status\\\":\\\"SOLD\\\",\\\"changedAt\\\":\\\"2026-01-01T00:00:00Z\\\"}\",\n  \"payload_encoding\": \"string\"\n}" }, "url": "{{rabbitApi}}/exchanges/%2F/autohub.events/publish" } },
+        { "name": "Publish payment.completed (tests Vehicle sale and User reputation consumers)", "request": { "method": "POST", "auth": { "type": "basic", "basic": [{ "key": "username", "value": "{{rabbitUser}}" }, { "key": "password", "value": "{{rabbitPassword}}" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"properties\": {\"content_type\":\"application/json\"},\n  \"routing_key\": \"payment.completed\",\n  \"payload\": \"{\\\"eventId\\\":\\\"{{$guid}}\\\",\\\"vehicleId\\\":{{vehicleId}},\\\"orderId\\\":{{orderId}},\\\"newOwnerId\\\":{{buyerId}},\\\"userUuid\\\":\\\"{{userUuid}}\\\",\\\"amount\\\":25000}\",\n  \"payload_encoding\": \"string\"\n}" }, "url": "{{rabbitApi}}/exchanges/%2F/autohub.events/publish" } },
+        { "name": "Publish payment.failed (releases an active reservation)", "request": { "method": "POST", "auth": { "type": "basic", "basic": [{ "key": "username", "value": "{{rabbitUser}}" }, { "key": "password", "value": "{{rabbitPassword}}" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"properties\":{\"content_type\":\"application/json\"},\"routing_key\":\"payment.failed\",\"payload\":\"{\\\"vehicleId\\\":{{vehicleId}},\\\"orderId\\\":{{orderId}}}\",\"payload_encoding\":\"string\"}" }, "url": "{{rabbitApi}}/exchanges/%2F/autohub.events/publish" } },
+        { "name": "Publish order.cancelled (releases an active reservation)", "request": { "method": "POST", "auth": { "type": "basic", "basic": [{ "key": "username", "value": "{{rabbitUser}}" }, { "key": "password", "value": "{{rabbitPassword}}" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"properties\":{\"content_type\":\"application/json\"},\"routing_key\":\"order.cancelled\",\"payload\":\"{\\\"vehicleId\\\":{{vehicleId}},\\\"orderId\\\":{{orderId}}}\",\"payload_encoding\":\"string\"}" }, "url": "{{rabbitApi}}/exchanges/%2F/autohub.events/publish" } }
+      ]
+    }
+  ]
+}

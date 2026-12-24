@@ -17,10 +17,16 @@ import java.math.BigDecimal;
 public class AnnonceService {
 
     private final AnnonceRepository repo;
+    private final SellerPolicyService sellerPolicy;
+    private final StockAlertService stockAlerts;
 
-    @Transactional
+    // Pas de @Transactional : l'appel a User (S1) ne doit pas garder une connexion BD ouverte.
+    // repo.save() ouvre sa propre transaction (cascade des compatibilites incluse).
     public Annonce create(Annonce a) {
+        sellerPolicy.assertCanPublish(a);                        // S1 : appel synchrone vers User
         a.setId(null);
+        a.setStockReserve(0);                                    // jamais fourni par le client
+        a.setVisible(a.getStock() > 0);                          // pas de stock = pas visible
         a.getCompatibilites().forEach(c -> { c.setId(null); c.setAnnonce(a); });
         return repo.save(a);
     }
@@ -39,6 +45,7 @@ public class AnnonceService {
     @Transactional
     public Annonce update(Long id, Annonce in) {
         Annonce a = findById(id);
+        int stockBefore = a.getStock();
         a.setTitre(in.getTitre());
         a.setCategorie(in.getCategorie());
         a.setEtat(in.getEtat());
@@ -48,6 +55,7 @@ public class AnnonceService {
         a.setVille(in.getVille());
         a.getCompatibilites().clear();
         in.getCompatibilites().forEach(c -> { c.setId(null); c.setAnnonce(a); a.getCompatibilites().add(c); });
+        stockAlerts.afterSellerStockUpdate(a, stockBefore, a.getStock());   // A3 : visibilite + alertes
         return repo.save(a);
     }
 

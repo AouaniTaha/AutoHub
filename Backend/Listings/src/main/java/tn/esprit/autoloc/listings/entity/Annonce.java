@@ -56,6 +56,10 @@ public class Annonce {
 
     private String ville;
 
+    // false = masquee des recherches (rupture de stock). Pilotee par le stock, voir StockAlertService
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private boolean visible = true;
+
     @Valid
     @OneToMany(mappedBy = "annonce", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Compatibilite> compatibilites = new ArrayList<>();

@@ -1,0 +1,47 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-autohub}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  eureka-server:
+    build:
+      context: ./eureka-server
+    environment:
+      EUREKA_PORT: 8761
+      EUREKA_INSTANCE_HOSTNAME: ${EUREKA_SERVER_HOST:-eureka-server}
+    ports:
+      - "8761:8761"
+    restart: unless-stopped
+
+  config-server:
+    build:
+      context: ./config-server
+    environment:
+      CONFIG_SERVER_PORT: 8888
+      CONFIG_REPO_PATH: file:/config-repo/
+      EUREKA_URL: http://eureka-server:8761/eureka
+      EUREKA_INSTANCE_HOSTNAME: ${CONFIG_SERVER_HOST:-config-server}
+      EUREKA_PREFER_IP_ADDRESS: "true"
+    depends_on:
+      - eureka-server
+    ports:
+      - "8888:8888"
+    volumes:
+      - ./config-server/src/main/resources/config-repo:/config-repo:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8888/gateway/default >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped

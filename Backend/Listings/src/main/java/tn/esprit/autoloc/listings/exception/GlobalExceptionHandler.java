@@ -1,6 +1,7 @@
 package tn.esprit.autoloc.listings.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -19,6 +20,28 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<Map<String, Object>> notFound(ResourceNotFoundException e, HttpServletRequest r) {
         return build(HttpStatus.NOT_FOUND, e.getMessage(), r);
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<Map<String, Object>> conflict(ConflictException e, HttpServletRequest r) {
+        return build(HttpStatus.CONFLICT, e.getCode() + " : " + e.getMessage(), r);
+    }
+
+    @ExceptionHandler(ForbiddenOperationException.class)
+    public ResponseEntity<Map<String, Object>> forbidden(ForbiddenOperationException e, HttpServletRequest r) {
+        return build(HttpStatus.FORBIDDEN, e.getCode() + " : " + e.getMessage(), r);
+    }
+
+    @ExceptionHandler(ServiceUnavailableException.class)
+    public ResponseEntity<Map<String, Object>> unavailable(ServiceUnavailableException e, HttpServletRequest r) {
+        return build(HttpStatus.SERVICE_UNAVAILABLE, e.getCode() + " : " + e.getMessage(), r);
+    }
+
+    // Filet de securite : deux requetes simultanees avec le meme orderId
+    // (la contrainte d'unicite en base refuse la seconde, la transaction est annulee)
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> integrity(DataIntegrityViolationException e, HttpServletRequest r) {
+        return build(HttpStatus.CONFLICT, "DUPLICATE : violation d'une contrainte d'unicite, reessayez", r);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
