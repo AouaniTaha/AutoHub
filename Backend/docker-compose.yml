@@ -1,6 +1,9 @@
 networks:
   autohub-network:
     driver: bridge
+    ipam:
+      config:
+        - subnet: 172.29.0.0/24
 
 volumes:
   rabbitmq-data:
@@ -8,7 +11,7 @@ volumes:
   vehicle-postgres-data:
   user-postgres-data:
   appointment-postgres-data:
-  garage-postgres-data:
+  garage-mysql-data:
   listings-postgres-data:
   order-postgres-data:
   payment-postgres-data:
@@ -28,9 +31,10 @@ services:
       - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
+      interval: 10s
+      timeout: 15s
+      retries: 30
+      start_period: 30s
     restart: unless-stopped
 
   keycloak:
@@ -41,11 +45,15 @@ services:
     environment:
       KEYCLOAK_ADMIN: admin
       KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+      KC_HOSTNAME: http://keycloak:8080
+      KC_HEALTH_ENABLED: "true"
     ports:
       - "8180:8080"
     volumes:
       - keycloak-data:/opt/keycloak/data
-      - ./keycloak/autohub-realm.json:/opt/keycloak/data/import/autohub-realm.json:ro
+      - ../keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
     healthcheck:
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && echo -e 'GET /realms/autohub HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && cat <&3 | grep -q '200 OK'"]
       interval: 10s
@@ -137,20 +145,21 @@ services:
     restart: unless-stopped
 
   garage-db:
-    image: postgres:16-alpine
+    image: mysql:8.0
     networks:
       - autohub-network
     environment:
-      POSTGRES_DB: autohub_garage
-      POSTGRES_USER: autohub
-      POSTGRES_PASSWORD: autohub
+      MYSQL_DATABASE: autohub_garage
+      MYSQL_USER: autohub
+      MYSQL_PASSWORD: autohub
+      MYSQL_ROOT_PASSWORD: rootpass
     volumes:
-      - garage-postgres-data:/var/lib/postgresql/data
+      - garage-mysql-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U autohub -d autohub_garage"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -prootpass --silent"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 20
     restart: unless-stopped
 
   listings-db:
@@ -296,17 +305,32 @@ services:
     build:
       context: ./Garage
     networks:
-      - autohub-network
+      autohub-network:
+        ipv4_address: 172.29.0.10
     environment:
-      EUREKA_URL: http://eureka-server:8761/eureka,http://eureka-server-2:8762/eureka
-      DB_URL: jdbc:postgresql://garage-db:5432/autohub_garage
-      DB_USERNAME: autohub
+      SERVER_PORT: 8085
+      EUREKA_SERVERS: http://eureka-server:8761/eureka,http://eureka-server-2:8762/eureka
+      MY_IP: 172.29.0.10
+      DB_URL: jdbc:mysql://garage-db:3306/autohub_garage?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USER: autohub
       DB_PASSWORD: autohub
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USERNAME:-autohub}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-autohub}
+      KEYCLOAK_ISSUER_URI: http://keycloak:8080/realms/autohub
+      SECURITY_ENABLED: "true"
+    ports:
+      - "8085:8085"
     depends_on:
       garage-db:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
       eureka-server:
         condition: service_started
+      keycloak:
+        condition: service_healthy
     restart: unless-stopped
 
   order:
