@@ -10,6 +10,9 @@ import java.util.UUID;
 @FeignClient(name = "user", url = "${feign.client.url.user:}", path = "/api/users")
 public interface UserClient {
 
-    @GetMapping("/{id}")
-    UserDto getUserById(@PathVariable("id") UUID id);
+    /**
+     * Aligne avec GET /api/users/uuid/{uuid} expose par le microservice USER.
+     */
+    @GetMapping("/uuid/{uuid}")
+    UserDto getUserById(@PathVariable("uuid") UUID uuid);
 }

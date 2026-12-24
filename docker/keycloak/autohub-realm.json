@@ -1,0 +1,114 @@
+{
+  "realm": "autohub",
+  "enabled": true,
+  "displayName": "AutoHub",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "sslRequired": "none",
+  "roles": {
+    "realm": [
+      {
+        "name": "ADMIN",
+        "description": "Administrateur AutoHub (acces complet sur Order)"
+      },
+      {
+        "name": "BUYER",
+        "description": "Acheteur AutoHub (panier, creation et suivi de commandes)"
+      },
+      {
+        "name": "SELLER",
+        "description": "Vendeur AutoHub (consultation commandes, mise a jour statut et livraison)"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "autohub-order-client",
+      "name": "AutoHub Order Microservice Client",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "autohub-order-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": true,
+      "authorizationServicesEnabled": false,
+      "redirectUris": [
+        "http://localhost:8086/*",
+        "http://localhost:4200/*"
+      ],
+      "webOrigins": [
+        "http://localhost:8086",
+        "http://localhost:4200"
+      ],
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "email"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Admin",
+      "lastName": "AutoHub",
+      "email": "admin@autohub.tn",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN",
+        "default-roles-autohub"
+      ]
+    },
+    {
+      "username": "buyer",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Emir",
+      "lastName": "Buyer",
+      "email": "buyer@autohub.tn",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "buyer123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "BUYER",
+        "default-roles-autohub"
+      ]
+    },
+    {
+      "username": "seller",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Sami",
+      "lastName": "Seller",
+      "email": "seller@autohub.tn",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "seller123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "SELLER",
+        "default-roles-autohub"
+      ]
+    }
+  ]
+}

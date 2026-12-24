@@ -1,17 +1,15 @@
 package tn.esprit.autoloc.order.service;
 
-import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tn.esprit.autoloc.order.client.ListingsClient;
+import tn.esprit.autoloc.order.client.ResilientPeerGateway;
 import tn.esprit.autoloc.order.client.dto.ListingDto;
 import tn.esprit.autoloc.order.dto.CartItemRequest;
 import tn.esprit.autoloc.order.dto.ValidatedCartResponse;
 import tn.esprit.autoloc.order.domain.entity.Cart;
 import tn.esprit.autoloc.order.domain.entity.CartItem;
 import tn.esprit.autoloc.order.exception.BusinessRuleException;
-import tn.esprit.autoloc.order.exception.ExternalServiceException;
 import tn.esprit.autoloc.order.exception.ResourceNotFoundException;
 import tn.esprit.autoloc.order.repository.CartRepository;
 
@@ -27,7 +25,7 @@ import java.util.UUID;
 public class CartService {
 
     private final CartRepository cartRepository;
-    private final ListingsClient listingsClient;
+    private final ResilientPeerGateway peerGateway;
 
     @Transactional(readOnly = true)
     public List<Cart> getAllCarts() {
@@ -103,14 +101,7 @@ public class CartService {
      * avant d'ajouter ou incrementer l'article dans le panier de l'acheteur.
      */
     public ValidatedCartResponse addValidatedItemToCart(UUID buyerId, CartItemRequest request) {
-        ListingDto listing;
-        try {
-            listing = listingsClient.getListingById(request.getListingId());
-        } catch (FeignException.NotFound ex) {
-            throw new ResourceNotFoundException("Annonce introuvable dans LISTINGS avec l'id : " + request.getListingId());
-        } catch (FeignException ex) {
-            throw new ExternalServiceException("Microservice LISTINGS indisponible : " + ex.getMessage(), ex);
-        }
+        ListingDto listing = peerGateway.getListingById(request.getListingId());
 
         if (listing == null) {
             throw new ResourceNotFoundException("Annonce introuvable dans LISTINGS avec l'id : " + request.getListingId());
