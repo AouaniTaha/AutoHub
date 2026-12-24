@@ -1,118 +1,136 @@
-services:
-  # =========================================================================
-  # 1. PostgreSQL (demarre en premier - heberge les bases Order et keycloak)
-  # =========================================================================
-  postgres:
-    image: postgres:16-alpine
-    container_name: autohub-postgres
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: Order
-      POSTGRES_USER: ${DB_USERNAME:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-emir123}
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./docker/postgres/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-postgres} -d Order"]
-      interval: 5s
-      timeout: 5s
-      retries: 15
-    networks:
-      - autohub-net
 
-  # =========================================================================
-  # 2. Keycloak (demarre APRES PostgreSQL healthy)
-  # =========================================================================
-  keycloak:
-    image: quay.io/keycloak/keycloak:26.0
-    container_name: autohub-keycloak
+# AutoHub — Garage stack (Garage + its MySQL + shared Eureka/RabbitMQ/Keycloak).
+# Other microservices can be added to this file with the same pattern:
+#   image/build, container_name, networks, volumes, depends_on (healthy), env vars.
+networks:
+  autohub-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+
+volumes:
+  mysql-data:
+  rabbitmq-data:
+  keycloak-data:
+  eureka-data:
+  garage-log-data:
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: autohub-mysql
     restart: unless-stopped
-    command: start-dev --import-realm
-    depends_on:
-      postgres:
-        condition: service_healthy
     environment:
-      # Admin console credentials
-      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
-      # Base de donnees PostgreSQL
-      KC_DB: postgres
-      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
-      KC_DB_USERNAME: ${DB_USERNAME:-postgres}
-      KC_DB_PASSWORD: ${DB_PASSWORD:-emir123}
-      # Configuration du claim iss (Hostname fixe sur localhost:8080)
-      KC_HOSTNAME: http://localhost:8080
-      KC_HOSTNAME_STRICT: "false"
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: autohub_garage
+      MYSQL_USER: autohub
+      MYSQL_PASSWORD: autohub
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks: [autohub-net]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-prootpass"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: autohub-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: autohub
+      RABBITMQ_DEFAULT_PASS: autohub
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    networks: [autohub-net]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  eureka-server:
+    build:
+      context: ./Backend/eureka-server
+    image: autohub/eureka-server:latest
+    container_name: autohub-eureka-server
+    restart: unless-stopped
+    environment:
+      EUREKA_HOST: eureka-server
+    ports:
+      - "8761:8761"
+    volumes:
+      - eureka-data:/tmp/eureka
+    networks: [autohub-net]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8761/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0
+    container_name: keycloak
+    restart: unless-stopped
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
       KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
       KC_HEALTH_ENABLED: "true"
     ports:
       - "8080:8080"
     volumes:
-      - ./docker/keycloak/autohub-realm.json:/opt/keycloak/data/import/autohub-realm.json:ro
-    healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "exec 3<>/dev/tcp/127.0.0.1/9000 && echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q 'UP' <&3"
-        ]
-      interval: 10s
-      timeout: 5s
-      retries: 20
-      start_period: 25s
-    networks:
-      - autohub-net
-
-  # =========================================================================
-  # 3. Microservice Order (demarre APRES PostgreSQL et Keycloak healthy)
-  # =========================================================================
-  order-service:
-    build:
-      context: ./Backend/Order
-      dockerfile: Dockerfile
-    container_name: autohub-order
-    restart: always
-    stop_grace_period: 25s
+      - keycloak-data:/opt/keycloak/data
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+    networks: [autohub-net]
     depends_on:
-      postgres:
+      mysql:
+        condition: service_healthy
+
+  garage:
+    build:
+      context: ./Backend/Garage
+    image: autohub/garage:latest
+    container_name: autohub-garage
+    restart: unless-stopped
+    environment:
+      SERVER_PORT: 8085
+      DB_URL: jdbc:mysql://mysql:3306/autohub_garage?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USER: autohub
+      DB_PASSWORD: autohub
+      EUREKA_SERVERS: http://eureka-server:8761/eureka
+      MY_IP: 172.28.0.10
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: autohub
+      RABBITMQ_PASSWORD: autohub
+      KEYCLOAK_ISSUER_URI: http://keycloak:8080/realms/autohub
+      SECURITY_ENABLED: "true"
+    ports:
+      - "8085:8085"
+    volumes:
+      - garage-log-data:/var/log/garage
+    networks:
+      autohub-net:
+        ipv4_address: 172.28.0.10
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka-server:
         condition: service_healthy
       keycloak:
-        condition: service_healthy
-    environment:
-      SERVER_PORT: ${SERVER_PORT:-8086}
-      DB_URL: jdbc:postgresql://postgres:5432/Order
-      DB_USERNAME: ${DB_USERNAME:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-emir123}
-      # Claim iss attendu = http://localhost:8080/realms/autohub
-      # Clefs publiques JWKS recuperees en interne via le reseau Docker (keycloak:8080)
-      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/autohub}
-      KEYCLOAK_JWK_SET_URI: ${KEYCLOAK_JWK_SET_URI:-http://keycloak:8080/realms/autohub/protocol/openid-connect/certs}
-      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-autohub-order-client}
-      # Peer microservices URLs (env-driven, offline-tolerant via Resilience4j)
-      GATEWAY_URL: ${GATEWAY_URL:-http://host.docker.internal:8090}
-      FEIGN_CLIENT_URL_USER: ${FEIGN_CLIENT_URL_USER:-http://host.docker.internal:8081}
-      FEIGN_CLIENT_URL_LISTINGS: ${FEIGN_CLIENT_URL_LISTINGS:-http://host.docker.internal:8083}
-      FEIGN_CLIENT_URL_PAYMENT: ${FEIGN_CLIENT_URL_PAYMENT:-http://host.docker.internal:8087}
-      # Desactive Eureka/RabbitMQ distants par defaut dans la stack autonome (overridable via env)
-      EUREKA_CLIENT_ENABLED: ${EUREKA_CLIENT_ENABLED:-false}
-      RABBITMQ_LISTENER_AUTO_START: ${RABBITMQ_LISTENER_AUTO_START:-false}
-      MANAGEMENT_HEALTH_RABBIT_ENABLED: ${MANAGEMENT_HEALTH_RABBIT_ENABLED:-false}
-    ports:
-      - "8086:8086"
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:8086/actuator/health/liveness | grep -q '\"status\":\"UP\"' && curl -fsS http://localhost:8086/actuator/health/readiness | grep -q '\"status\":\"UP\"'"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
-      start_period: 20s
-    networks:
-      - autohub-net
-
-volumes:
-  postgres_data:
-
-networks:
-  autohub-net:
-    driver: bridge
+        condition: service_started

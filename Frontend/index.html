@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AutoHub Microservices Test Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        .service-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .service-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .service-card h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+        .endpoint {
+            margin-bottom: 15px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+        .endpoint h3 {
+            font-size: 14px;
+            color: #333;
+            margin-bottom: 8px;
+        }
+        .endpoint p {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 10px;
+        }
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+            margin-right: 5px;
+            margin-bottom: 5px;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+        .btn-primary:hover {
+            background: #5568d3;
+        }
+        .btn-success {
+            background: #48bb78;
+            color: white;
+        }
+        .btn-success:hover {
+            background: #38a169;
+        }
+        .btn-warning {
+            background: #ed8936;
+            color: white;
+        }
+        .btn-warning:hover {
+            background: #dd6b20;
+        }
+        .btn-info {
+            background: #4299e1;
+            color: white;
+        }
+        .btn-info:hover {
+            background: #3182ce;
+        }
+        .info-box {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .info-box h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+        .info-box ul {
+            margin-left: 20px;
+            color: #333;
+        }
+        .info-box li {
+            margin-bottom: 10px;
+        }
+        .info-box code {
+            background: #f8f9fa;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚗 AutoHub Microservices Test Dashboard</h1>
+
+        <div class="info-box">
+            <h2>⚠️ CORS Issue Note</h2>
+            <p style="margin-bottom: 15px;">Due to CORS restrictions, this frontend cannot directly call the API gateway. Please use the Swagger UI links below to test each service:</p>
+            <ul>
+                <li><strong>Gateway Swagger:</strong> <a href="http://100.67.163.37:8090/swagger-ui/index.html" target="_blank" class="btn btn-info">Open Gateway Swagger</a></li>
+                <li><strong>Vehicle Service:</strong> <a href="http://100.67.163.37:8090/swagger-ui/index.html?urls.primaryName=Vehicles" target="_blank" class="btn btn-primary">Test Vehicle</a></li>
+                <li><strong>User Service:</strong> <a href="http://100.67.163.37:8090/swagger-ui/index.html?urls.primaryName=Users" target="_blank" class="btn btn-primary">Test User</a></li>
+                <li><strong>Listings Service:</strong> <a href="http://100.67.163.37:8090/swagger-ui/index.html?urls.primaryName=Listings" target="_blank" class="btn btn-primary">Test Listings</a></li>
+                <li><strong>Order Service:</strong> <a href="http://100.67.163.37:8090/swagger-ui/index.html?urls.primaryName=Orders" target="_blank" class="btn btn-primary">Test Orders</a></li>
+                <li><strong>Payment Service:</strong> <a href="http://100.67.163.37:8090/swagger-ui/index.html?urls.primaryName=Payments" target="_blank" class="btn btn-primary">Test Payments</a></li>
+                <li><strong>Appointment Service:</strong> <a href="http://100.67.163.37:8090/swagger-ui/index.html?urls.primaryName=Appointments" target="_blank" class="btn btn-primary">Test Appointments</a></li>
+            </ul>
+        </div>
+
+        <div class="service-grid">
+            <!-- Vehicle Service -->
+            <div class="service-card">
+                <h2>🚗 Vehicle Service Testing Guide</h2>
+                
+                <div class="endpoint">
+                    <h3>Feature 1: Publish Vehicle (Sync + Async)</h3>
+                    <p>Communicates with: User service</p>
+                    <p><strong>Steps:</strong></p>
+                    <ol style="margin-left: 20px; font-size: 12px;">
+                        <li>Create Brand: <code>POST /brands</code> with <code>{"name": "Toyota"}</code></li>
+                        <li>Create Model: <code>POST /models</code> with <code>{"name": "Corolla", "year": 2020, "brandId": 1}</code></li>
+                        <li>Create Vehicle: <code>POST /vehicles</code> with vehicle data</li>
+                        <li>Publish: <code>POST /api/vehicles/{id}/publish</code></li>
+                    </ol>
+                    <a href="http://100.67.163.37:8090/swagger-ui/index.html?urls.primaryName=Vehicles" target="_blank" class="btn btn-primary">Open Vehicle Swagger</a>
+                </div>
+
+                <div class="endpoint">
+                    <h3>Feature 2: Compatible Parts (Sync)</h3>
+                    <p>Communicates with: Listings service</p>
+                    <p><strong>Endpoint:</strong> <code>GET /api/vehicles/{id}/compatible-parts?etat=NEUF&prixMax=1000</code></p>
+                </div>
+
+                <div class="endpoint">
+                    <h3>Feature 3: Reserve Vehicle (Sync Saga)</h3>
+                    <p>Communicates with: User, Order, Payment services</p>
+                    <p><strong>Endpoint:</strong> <code>POST /api/vehicles/{id}/reserve</code></p>
+                    <p><strong>Body:</strong> <code>{"buyerId": 2, "depositAmount": 500}</code></p>
+                </div>
+
+                <div class="endpoint">
+                    <h3>Feature 4: Book Inspection (Sync)</h3>
+                    <p>Communicates with: User, Appointment services</p>
+                    <p><strong>Endpoint:</strong> <code>POST /api/vehicles/{id}/inspection</code></p>
+                </div>
+
+                <div class="endpoint">
+                    <h3>Feature 5-7: Async Events</h3>
+                    <p>Events: vehicle.status.changed, payment.completed, reservation.expiry</p>
+                    <p><strong>To test:</strong> Complete a payment via Payment service, check vehicle becomes SOLD</p>
+                </div>
+            </div>
+
+            <!-- User Service -->
+            <div class="service-card">
+                <h2>👤 User Service Testing Guide</h2>
+                
+                <div class="endpoint">
+                    <h3>Feature 1: Dashboard (Sync - 2+ services)</h3>
+                    <p>Communicates with: Vehicle, Order, Listings services</p>
+                    <p><strong>By ID:</strong> <code>GET /api/users/{id}/dashboard</code></p>
+                    <p><strong>By UUID:</strong> <code>GET /api/users/uuid/{uuid}/dashboard</code></p>
+                    <p><strong>Sample UUID:</strong> <code>550e8400-e29b-41d4-a716-446655440001</code></p>
+                    <a href="http://100.67.163.37:8090/swagger-ui/index.html?urls.primaryName=Users" target="_blank" class="btn btn-primary">Open User Swagger</a>
+                </div>
+
+                <div class="endpoint">
+                    <h3>Feature 2: Seller Reputation (Sync - 2+ services)</h3>
+                    <p>Communicates with: Vehicle, Order services</p>
+                    <p><strong>By ID:</strong> <code>GET /api/users/{id}/reputation</code></p>
+                    <p><strong>By UUID:</strong> <code>GET /api/users/uuid/{uuid}/reputation</code></p>
+                </div>
+
+                <div class="endpoint">
+                    <h3>Feature 3: Suspend User (Async Event)</h3>
+                    <p>Event: user.suspended published to RabbitMQ</p>
+                    <p><strong>By ID:</strong> <code>POST /api/users/{id}/suspend</code></p>
+                    <p><strong>By UUID:</strong> <code>POST /api/users/uuid/{uuid}/suspend</code></p>
+                    <p><strong>Body:</strong> <code>{"reason": "Test suspension"}</code></p>
+                </div>
+
+                <div class="endpoint">
+                    <h3>Feature 4: Event Consumer (Async)</h3>
+                    <p>Consumes: vehicle.status.changed, payment.completed</p>
+                    <p><strong>To test:</strong> Trigger vehicle sale, check reputation increases</p>
+                </div>
+
+                <div class="endpoint">
+                    <h3>Sample Users (data.sql)</h3>
+                    <ul style="margin-left: 20px; font-size: 12px;">
+                        <li><strong>John Doe:</strong> UUID: <code>550e8400-e29b-41d4-a716-446655440001</code>, Rating: 4.5, Sales: 10</li>
+                        <li><strong>Jane Smith:</strong> UUID: <code>550e8400-e29b-41d4-a716-446655440002</code>, Rating: 4.8, Sales: 25</li>
+                        <li><strong>Ahmed Ben Ali:</strong> UUID: <code>550e8400-e29b-41d4-a716-446655440003</code>, Rating: 4.2, Sales: 5</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- .NET UserNet Service -->
+            <div class="service-card">
+                <h2>🔷 .NET UserNet Service Testing Guide</h2>
+                
+                <div class="endpoint">
+                    <h3>Feature 1: Dashboard Aggregator (Sync - 2+ services)</h3>
+                    <p>Communicates with: Vehicle, Order, Listings (Spring services)</p>
+                    <p><strong>Endpoint:</strong> <code>GET /api/integration/dashboard/{userId}</code></p>
+                    <p><strong>Run locally:</strong> <code>cd Backend/UserNet && dotnet run</code></p>
+                    <p><strong>Then test:</strong> <code>http://localhost:8081/api/integration/dashboard/1</code></p>
+                </div>
+
+                <div class="endpoint">
+                    <h3>Feature 2: Seller Reputation (Sync - 2+ services)</h3>
+                    <p>Communicates with: Vehicle, Order (Spring services)</p>
+                    <p><strong>Endpoint:</strong> <code>GET /api/integration/reputation/{userId}</code></p>
+                </div>
+
+                <div class="endpoint">
+                    <h3>Feature 3: Notification Consumer (Async)</h3>
+                    <p>Consumes: vehicle.status.changed, payment.completed events</p>
+                    <p><strong>Logs to:</strong> Audit log database</p>
+                </div>
+
+                <div class="endpoint">
+                    <h3>Feature 4: Audit Log (Async)</h3>
+                    <p><strong>Endpoints:</strong></p>
+                    <ul style="margin-left: 20px; font-size: 12px;">
+                        <li><code>GET /api/integration/audit</code> - All logs</li>
+                        <li><code>GET /api/integration/audit/event/{eventType}</code> - Filter by event</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="info-box">
+            <h2>📋 Configuration Summary</h2>
+            <table style="width: 100%; border-collapse: collapse; margin-top: 15px;">
+                <tr style="background: #f8f9fa;">
+                    <th style="padding: 10px; text-align: left; border: 1px solid #ddd;">Setting</th>
+                    <th style="padding: 10px; text-align: left; border: 1px solid #ddd;">Value</th>
+                </tr>
+                <tr>
+                    <td style="padding: 10px; border: 1px solid #ddd;">Gateway URL</td>
+                    <td style="padding: 10px; border: 1px solid #ddd;">http://100.67.163.37:8090</td>
+                </tr>
+                <tr>
+                    <td style="padding: 10px; border: 1px solid #ddd;">RabbitMQ Host</td>
+                    <td style="padding: 10px; border: 1px solid #ddd;">100.77.144.36</td>
+                </tr>
+                <tr>
+                    <td style="padding: 10px; border: 1px solid #ddd;">RabbitMQ Port</td>
+                    <td style="padding: 10px; border: 1px solid #ddd;">5672</td>
+                </tr>
+                <tr>
+                    <td style="padding: 10px; border: 1px solid #ddd;">RabbitMQ Username</td>
+                    <td style="padding: 10px; border: 1px solid #ddd;">autohub</td>
+                </tr>
+                <tr>
+                    <td style="padding: 10px; border: 1px solid #ddd;">RabbitMQ Password</td>
+                    <td style="padding: 10px; border: 1px solid #ddd;">autohub123</td>
+                </tr>
+            </table>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,384 @@
+networks:
+  autohub-network:
+    driver: bridge
+
+volumes:
+  rabbitmq-data:
+  keycloak-data:
+  vehicle-postgres-data:
+  user-postgres-data:
+  appointment-postgres-data:
+  garage-postgres-data:
+  listings-postgres-data:
+  order-postgres-data:
+  payment-postgres-data:
+
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    networks:
+      - autohub-network
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-autohub}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-autohub}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    networks:
+      - autohub-network
+    command: start-dev --import-realm
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+    ports:
+      - "8180:8080"
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - ./keycloak/autohub-realm.json:/opt/keycloak/data/import/autohub-realm.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && echo -e 'GET /realms/autohub HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && cat <&3 | grep -q '200 OK'"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  eureka-server:
+    build:
+      context: ./eureka-server
+    networks:
+      - autohub-network
+    environment:
+      EUREKA_PORT: 8761
+      EUREKA_INSTANCE_HOSTNAME: eureka-server
+      EUREKA_REGISTER_WITH_EUREKA: "true"
+      EUREKA_FETCH_REGISTRY: "true"
+      EUREKA_URL: http://eureka-server-2:8762/eureka
+    ports:
+      - "8761:8761"
+    restart: unless-stopped
+
+  eureka-server-2:
+    build:
+      context: ./eureka-server
+    networks:
+      - autohub-network
+    environment:
+      EUREKA_PORT: 8762
+      EUREKA_INSTANCE_HOSTNAME: eureka-server-2
+      EUREKA_REGISTER_WITH_EUREKA: "true"
+      EUREKA_FETCH_REGISTRY: "true"
+      EUREKA_URL: http://eureka-server:8761/eureka
+    ports:
+      - "8762:8762"
+    depends_on:
+      - eureka-server
+    restart: unless-stopped
+
+  vehicle-db:
+    image: postgres:16-alpine
+    networks:
+      - autohub-network
+    environment:
+      POSTGRES_DB: autohub_vehicle
+      POSTGRES_USER: autohub
+      POSTGRES_PASSWORD: autohub
+    volumes:
+      - vehicle-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autohub -d autohub_vehicle"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  user-db:
+    image: postgres:16-alpine
+    networks:
+      - autohub-network
+    environment:
+      POSTGRES_DB: autohub_user
+      POSTGRES_USER: autohub
+      POSTGRES_PASSWORD: autohub
+    volumes:
+      - user-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autohub -d autohub_user"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  appointment-db:
+    image: postgres:16-alpine
+    networks:
+      - autohub-network
+    environment:
+      POSTGRES_DB: autohub_appointment
+      POSTGRES_USER: autohub
+      POSTGRES_PASSWORD: autohub
+    volumes:
+      - appointment-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autohub -d autohub_appointment"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  garage-db:
+    image: postgres:16-alpine
+    networks:
+      - autohub-network
+    environment:
+      POSTGRES_DB: autohub_garage
+      POSTGRES_USER: autohub
+      POSTGRES_PASSWORD: autohub
+    volumes:
+      - garage-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autohub -d autohub_garage"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  listings-db:
+    image: postgres:16-alpine
+    networks:
+      - autohub-network
+    environment:
+      POSTGRES_DB: autohub_listings
+      POSTGRES_USER: autohub
+      POSTGRES_PASSWORD: autohub
+    volumes:
+      - listings-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autohub -d autohub_listings"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  order-db:
+    image: postgres:16-alpine
+    networks:
+      - autohub-network
+    environment:
+      POSTGRES_DB: autohub_order
+      POSTGRES_USER: autohub
+      POSTGRES_PASSWORD: autohub
+    volumes:
+      - order-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autohub -d autohub_order"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  payment-db:
+    image: postgres:16-alpine
+    networks:
+      - autohub-network
+    environment:
+      POSTGRES_DB: autohub_payment
+      POSTGRES_USER: autohub
+      POSTGRES_PASSWORD: autohub
+    volumes:
+      - payment-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autohub -d autohub_payment"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  user:
+    build:
+      context: ./User
+    networks:
+      - autohub-network
+    environment:
+      SERVER_PORT: 8081
+      EUREKA_URL: http://eureka-server:8761/eureka,http://eureka-server-2:8762/eureka
+      DB_URL: jdbc:postgresql://user-db:5432/autohub_user
+      DB_USERNAME: autohub
+      DB_PASSWORD: autohub
+      KEYCLOAK_ISSUER_URI: http://keycloak:8080/realms/autohub
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/autohub/protocol/openid-connect/certs
+    depends_on:
+      user-db:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      keycloak:
+        condition: service_started
+    restart: unless-stopped
+
+  vehicles:
+    build:
+      context: ./Vehicle
+    networks:
+      - autohub-network
+    environment:
+      SERVER_PORT: 8082
+      EUREKA_URL: http://eureka-server:8761/eureka,http://eureka-server-2:8762/eureka
+      DB_URL: jdbc:postgresql://vehicle-db:5432/autohub_vehicle
+      DB_USERNAME: autohub
+      DB_PASSWORD: autohub
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-autohub}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-autohub}
+      KEYCLOAK_ISSUER_URI: http://keycloak:8080/realms/autohub
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/autohub/protocol/openid-connect/certs
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      vehicle-db:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      keycloak:
+        condition: service_started
+    deploy:
+      replicas: 2
+    restart: unless-stopped
+
+  listings:
+    build:
+      context: ./Listings
+    networks:
+      - autohub-network
+    environment:
+      SERVER_PORT: 8083
+      EUREKA_URL: http://eureka-server:8761/eureka,http://eureka-server-2:8762/eureka
+      DB_URL: jdbc:postgresql://listings-db:5432/autohub_listings
+      DB_USERNAME: autohub
+      DB_PASSWORD: autohub
+    depends_on:
+      listings-db:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    deploy:
+      replicas: 2
+    restart: unless-stopped
+
+  appointement:
+    build:
+      context: ./Appointement
+    networks:
+      - autohub-network
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka,http://eureka-server-2:8762/eureka
+      DB_URL: jdbc:postgresql://appointment-db:5432/autohub_appointment
+      DB_USERNAME: autohub
+      DB_PASSWORD: autohub
+    depends_on:
+      appointment-db:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    restart: unless-stopped
+
+  garage:
+    build:
+      context: ./Garage
+    networks:
+      - autohub-network
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka,http://eureka-server-2:8762/eureka
+      DB_URL: jdbc:postgresql://garage-db:5432/autohub_garage
+      DB_USERNAME: autohub
+      DB_PASSWORD: autohub
+    depends_on:
+      garage-db:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    restart: unless-stopped
+
+  order:
+    build:
+      context: ./Order
+    networks:
+      - autohub-network
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka,http://eureka-server-2:8762/eureka
+      DB_URL: jdbc:postgresql://order-db:5432/autohub_order
+      DB_USERNAME: autohub
+      DB_PASSWORD: autohub
+    depends_on:
+      order-db:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    restart: unless-stopped
+
+  payment:
+    build:
+      context: ./Payment
+    networks:
+      - autohub-network
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka,http://eureka-server-2:8762/eureka
+      DB_URL: jdbc:postgresql://payment-db:5432/autohub_payment
+      DB_USERNAME: autohub
+      DB_PASSWORD: autohub
+    depends_on:
+      payment-db:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    restart: unless-stopped
+
+  usernet:
+    build:
+      context: ./UserNet
+    networks:
+      - autohub-network
+    environment:
+      ASPNETCORE_URLS: http://+:8086
+    depends_on:
+      eureka-server:
+        condition: service_started
+    restart: unless-stopped
+
+  gateway:
+    build:
+      context: ./Gateway
+    networks:
+      - autohub-network
+    environment:
+      GATEWAY_PORT: 8090
+      EUREKA_URL: http://eureka-server:8761/eureka,http://eureka-server-2:8762/eureka
+    ports:
+      - "8090:8090"
+    depends_on:
+      eureka-server:
+        condition: service_started
+      eureka-server-2:
+        condition: service_started
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ../Frontend
+    networks:
+      - autohub-network
+    ports:
+      - "3000:80"
+    depends_on:
+      - gateway
+    restart: unless-stopped

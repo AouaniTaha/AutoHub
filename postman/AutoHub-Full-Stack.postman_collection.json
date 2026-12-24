@@ -1,0 +1,1047 @@
+{
+  "info": {
+    "name": "AutoHub Full Stack (Local)",
+    "_postman_id": "c1a2b3d4-0000-4000-8000-autohubfull",
+    "description": "One collection for the whole local stack.\n\nFolders 1-4 hit Garage directly on :8085 (X-Garage-Instance proves which instance).\nFolders 5-9 go through the Gateway on :9999 (routing, Random load balancing,\nunified Swagger portal, PAYMENT circuit-breaker fallback).\n\nPrerequisite: Eureka :8761, Garage :8085 and :8086, Gateway :9999.\nEnvironment: AutoHub Local.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "ownerId",
+      "value": "550e8400-e29b-41d4-a716-446655440000"
+    },
+    {
+      "key": "mechanicUserId",
+      "value": "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+    }
+  ],
+  "item": [
+    {
+      "name": "1-garage-crud",
+      "item": [
+        {
+          "name": "list-garages",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('body is an array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/garages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "garages"
+              ]
+            }
+          }
+        },
+        {
+          "name": "create-garage",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('id is returned', () => pm.expect(body.id).to.be.a('string'));",
+                  "pm.environment.set('garageId', body.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ownerId\": \"{{ownerId}}\",\n  \"nom\": \"Garage Central\",\n  \"ville\": \"Tunis\",\n  \"adresse\": \"Av. Habib Bourguiba\",\n  \"marques\": [\"Renault\", \"Peugeot\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/garages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "garages"
+              ]
+            }
+          }
+        },
+        {
+          "name": "get-garage-by-id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('same garage', () => pm.expect(pm.response.json().id).to.eql(pm.environment.get('garageId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/garages/{{garageId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "garages",
+                "{{garageId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "update-garage",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('name updated', () => pm.expect(pm.response.json().nom).to.eql('Garage Central Modifie'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ownerId\": \"{{ownerId}}\",\n  \"nom\": \"Garage Central Modifie\",\n  \"ville\": \"Tunis\",\n  \"adresse\": \"Av. Habib Bourguiba\",\n  \"marques\": [\"Renault\", \"Peugeot\", \"Citroen\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/garages/{{garageId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "garages",
+                "{{garageId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "search-by-city",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('returns an array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/garages?ville=Tunis",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "garages"
+              ],
+              "query": [
+                {
+                  "key": "ville",
+                  "value": "Tunis"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "delete-garage",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/garages/{{garageId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "garages",
+                "{{garageId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "get-deleted-is-404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/garages/{{garageId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "garages",
+                "{{garageId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2-garage-nested",
+      "item": [
+        {
+          "name": "create-garage-for-nested",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('garageIdNested', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ownerId\": \"{{ownerId}}\",\n  \"nom\": \"Garage Nested\",\n  \"ville\": \"Sousse\",\n  \"adresse\": \"Rue de la Gare\",\n  \"marques\": [\"Kia\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/garages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "garages"
+              ]
+            }
+          }
+        },
+        {
+          "name": "add-service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('serviceId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"serviceTypeCode\": \"VIDANGE\",\n  \"nom\": \"Vidange complete\",\n  \"prix\": 120.0,\n  \"dureeMin\": 45,\n  \"active\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/garages/{{garageIdNested}}/services",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "garages",
+                "{{garageIdNested}}",
+                "services"
+              ]
+            }
+          }
+        },
+        {
+          "name": "list-services",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('has at least one service', () => pm.expect(pm.response.json().length).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/garages/{{garageIdNested}}/services",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "garages",
+                "{{garageIdNested}}",
+                "services"
+              ]
+            }
+          }
+        },
+        {
+          "name": "update-service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('price updated', () => pm.expect(pm.response.json().prix).to.eql(150.0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Vidange premium\",\n  \"prix\": 150.0,\n  \"dureeMin\": 60,\n  \"active\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/services/{{serviceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "services",
+                "{{serviceId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "add-mechanic",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('mechanicId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{mechanicUserId}}\",\n  \"nom\": \"Ahmed Ben Salah\",\n  \"disponible\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/garages/{{garageIdNested}}/mechanics",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "garages",
+                "{{garageIdNested}}",
+                "mechanics"
+              ]
+            }
+          }
+        },
+        {
+          "name": "list-mechanics",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('has at least one mechanic', () => pm.expect(pm.response.json().length).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/garages/{{garageIdNested}}/mechanics",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "garages",
+                "{{garageIdNested}}",
+                "mechanics"
+              ]
+            }
+          }
+        },
+        {
+          "name": "update-mechanic",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('availability updated', () => pm.expect(pm.response.json().disponible).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Ahmed Ben Salah\",\n  \"disponible\": false\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/mechanics/{{mechanicId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "mechanics",
+                "{{mechanicId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "qualified-check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('body is a boolean', () => pm.expect(pm.response.json()).to.be.a('boolean'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/mechanics/{{mechanicId}}/qualified?serviceTypeCode=VIDANGE",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "mechanics",
+                "{{mechanicId}}",
+                "qualified"
+              ],
+              "query": [
+                {
+                  "key": "serviceTypeCode",
+                  "value": "VIDANGE"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "delete-service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/services/{{serviceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "services",
+                "{{serviceId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "delete-mechanic",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/mechanics/{{mechanicId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "mechanics",
+                "{{mechanicId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3-garage-observability",
+      "item": [
+        {
+          "name": "actuator-health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('status is UP', () => pm.expect(pm.response.json().status).to.eql('UP'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            }
+          }
+        },
+        {
+          "name": "actuator-info",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('app name present', () => pm.expect(pm.response.json().app).to.have.property('name'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/info",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "info"
+              ]
+            }
+          }
+        },
+        {
+          "name": "openapi-docs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('openapi 3.x', () => pm.expect(pm.response.json().openapi).to.match(/^3\\./));",
+                  "pm.test('title is AutoHub Garage', () => pm.expect(pm.response.json().info.title).to.eql('AutoHub Garage'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3/api-docs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3",
+                "api-docs"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4-garage-instance-header",
+      "item": [
+        {
+          "name": "header-present",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('X-Garage-Instance present', () => pm.expect(pm.response.headers.has('X-Garage-Instance')).to.be.true);",
+                  "pm.test('instance is a port', () => pm.expect(pm.response.headers.get('X-Garage-Instance')).to.match(/^\\d+$/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/garages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "garages"
+              ]
+            }
+          }
+        },
+        {
+          "name": "record-instance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const seen = pm.environment.get('instancesSeen') || '';",
+                  "const port = pm.response.headers.get('X-Garage-Instance');",
+                  "const list = seen ? seen.split(',') : [];",
+                  "if (!list.includes(port)) { list.push(port); }",
+                  "pm.environment.set('instancesSeen', list.join(','));",
+                  "pm.test('instance recorded', () => pm.expect(port).to.match(/^\\d+$/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/garages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "garages"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5-gateway-health",
+      "item": [
+        {
+          "name": "gateway-health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('UP', () => pm.expect(pm.response.json().status).to.eql('UP'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/actuator/health",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6-gateway-routes",
+      "item": [
+        {
+          "name": "garages-through-gateway",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('instance header present', () => pm.expect(pm.response.headers.has('X-Garage-Instance')).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/garage/api/garages",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "garage",
+                "api",
+                "garages"
+              ]
+            }
+          }
+        },
+        {
+          "name": "create-through-gateway",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('garageId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ownerId\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"nom\": \"Garage Via Gateway\",\n  \"ville\": \"Tunis\",\n  \"adresse\": \"Rue du Port\",\n  \"marques\": [\"Fiat\"]\n}"
+            },
+            "url": {
+              "raw": "{{gatewayUrl}}/garage/api/garages",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "garage",
+                "api",
+                "garages"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7-gateway-lb-random",
+      "item": [
+        {
+          "name": "instance-header-is-a-port",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('header is a port', () => pm.expect(pm.response.headers.get('X-Garage-Instance')).to.match(/^\\d+$/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/garage/api/garages",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "garage",
+                "api",
+                "garages"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "8-gateway-swagger-portal",
+      "item": [
+        {
+          "name": "swagger-config-has-garage",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('lists garage docs', () => pm.expect(pm.response.text()).to.include('/garage/v3/api-docs'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/v3/api-docs/swagger-config",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "v3",
+                "api-docs",
+                "swagger-config"
+              ]
+            }
+          }
+        },
+        {
+          "name": "garage-docs-through-gateway",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('garage title', () => pm.expect(pm.response.json().info.title).to.eql('AutoHub Garage'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/garage/v3/api-docs",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "garage",
+                "v3",
+                "api-docs"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "9-gateway-fallback",
+      "item": [
+        {
+          "name": "payment-fallback-body",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('down', () => pm.expect(pm.response.json().status).to.eql('DOWN'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/fallback/payment",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "fallback",
+                "payment"
+              ]
+            }
+          }
+        },
+        {
+          "name": "payment-route-returns-fallback-when-down",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('service is PAYMENT', () => pm.expect(pm.response.json().service).to.eql('PAYMENT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/payment/api/payments",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "payment",
+                "api",
+                "payments"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

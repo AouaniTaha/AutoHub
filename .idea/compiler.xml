@@ -7,9 +7,17 @@
         <sourceOutputDir name="target/generated-sources/annotations" />
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
-        <module name="RabbitMQ" />
         <module name="eureka-server" />
         <module name="Backend" />
+      </profile>
+      <profile name="Annotation profile for User" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <processorPath useClasspath="false">
+          <entry name="$MAVEN_REPOSITORY$/org/projectlombok/lombok/1.18.30/lombok-1.18.30.jar" />
+        </processorPath>
+        <module name="User" />
       </profile>
       <profile name="Annotation profile for Vehicle" enabled="true">
         <sourceOutputDir name="target/generated-sources/annotations" />
@@ -19,16 +27,19 @@
           <entry name="$MAVEN_REPOSITORY$/org/projectlombok/lombok/1.18.38/lombok-1.18.38.jar" />
         </processorPath>
         <module name="Vehicle" />
-        <module name="Order" />
-        <module name="Payment" />
-        <module name="User" />
-        <module name="Garage" />
-        <module name="Appointement" />
-        <module name="Listings" />
       </profile>
     </annotationProcessing>
     <bytecodeTargetLevel>
+      <module name="Appointement" target="17" />
       <module name="BackEnd" target="17" />
+      <module name="config-server" target="17" />
+      <module name="eureka-server" target="17" />
+      <module name="Garage" target="17" />
+      <module name="Gateway" target="17" />
+      <module name="gateway" target="17" />
+      <module name="Listings" target="17" />
+      <module name="Order" target="17" />
+      <module name="Payment" target="17" />
     </bytecodeTargetLevel>
   </component>
   <component name="JavacSettings">
@@ -37,13 +48,15 @@
       <module name="BackEnd" options="-parameters" />
       <module name="Backend" options="-parameters" />
       <module name="Garage" options="-parameters" />
+      <module name="Gateway" options="-parameters" />
       <module name="Listings" options="-parameters" />
-      <module name="Order" options="-parameters" />
-      <module name="Payment" options="-parameters" />
-      <module name="RabbitMQ" options="-parameters" />
+      <module name="Order" options="" />
+      <module name="Payment" options="" />
       <module name="User" options="-parameters" />
       <module name="Vehicle" options="-parameters" />
+      <module name="config-server" options="-parameters" />
       <module name="eureka-server" options="-parameters" />
+      <module name="gateway" options="-parameters" />
     </option>
   </component>
 </project>
