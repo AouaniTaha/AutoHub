@@ -97,11 +97,12 @@ class OrderSyncAsyncIntegrationTests {
         UUID sellerId = UUID.randomUUID();
 
         when(userClient.getUserById(buyerId)).thenReturn(UserDto.builder()
-                .id(buyerId)
-                .nom("Kefi")
-                .prenom("Emir")
+                .uuid(buyerId)
+                .lastName("Kefi")
+                .firstName("Emir")
                 .email("emir@autohub.tn")
-                .role("BUYER")
+                .active(true)
+                .suspended(false)
                 .build());
 
         Order paidOrder = Order.builder().buyerId(buyerId).createdAt(LocalDateTime.now()).build();
@@ -131,7 +132,8 @@ class OrderSyncAsyncIntegrationTests {
         UUID sellerId = UUID.randomUUID();
 
         when(userClient.getUserById(buyerId)).thenReturn(UserDto.builder()
-                .id(buyerId).nom("Ben Ali").prenom("Sami").email("sami@autohub.tn").build());
+                .uuid(buyerId).lastName("Ben Ali").firstName("Sami").email("sami@autohub.tn")
+                .active(true).suspended(false).build());
         when(listingsClient.getListingById(701L)).thenReturn(ListingDto.builder()
                 .id(701L).sellerId(sellerId.toString()).titre("Kit Embrayage Valeo")
                 .prix(new BigDecimal("420.00")).stock(10).stockReserve(0).build());

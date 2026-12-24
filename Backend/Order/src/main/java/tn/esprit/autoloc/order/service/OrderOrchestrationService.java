@@ -5,9 +5,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tn.esprit.autoloc.order.client.ListingsClient;
-import tn.esprit.autoloc.order.client.PaymentClient;
-import tn.esprit.autoloc.order.client.UserClient;
+import tn.esprit.autoloc.order.client.ResilientPeerGateway;
 import tn.esprit.autoloc.order.client.dto.*;
 import tn.esprit.autoloc.order.domain.entity.Cart;
 import tn.esprit.autoloc.order.domain.entity.Order;
@@ -36,9 +34,7 @@ public class OrderOrchestrationService {
 
     private final OrderRepository orderRepository;
     private final CartService cartService;
-    private final UserClient userClient;
-    private final ListingsClient listingsClient;
-    private final PaymentClient paymentClient;
+    private final ResilientPeerGateway peerGateway;
     private final OrderEventPublisher eventPublisher;
 
     /**
@@ -93,8 +89,12 @@ public class OrderOrchestrationService {
      */
     @Transactional
     public CheckoutOrderResponse checkout(CheckoutOrderRequest request) {
-        // 1. Validation acheteur (USER)
+        // 1. Validation acheteur (USER) : verifie que le compte n'est pas suspendu/inactif
         UserDto buyer = fetchUserOrThrow(request.getBuyerId());
+        if (buyer.isSuspended() || !buyer.isActive()) {
+            throw new BusinessRuleException("Impossible de passer commande : le compte acheteur "
+                    + request.getBuyerId() + " est suspendu ou inactif.");
+        }
 
         // 2. Recuperation des articles (depuis panier ou payload)
         List<CartItemRequest> itemsToBuy = resolveItemsToBuy(request);
@@ -137,7 +137,7 @@ public class OrderOrchestrationService {
         List<String> reservedIds = new ArrayList<>();
         try {
             for (OrderItem item : order.getItems()) {
-                StockReservationResponse res = listingsClient.reserveStock(
+                StockReservationResponse res = peerGateway.reserveStock(
                         item.getListingId(),
                         StockReservationRequest.builder()
                                 .orderId(String.valueOf(order.getId()))
@@ -151,17 +151,17 @@ public class OrderOrchestrationService {
                 reservedIds.add(reservationId);
             }
             order = orderRepository.save(order);
-        } catch (FeignException ex) {
+        } catch (FeignException | ExternalServiceException ex) {
             compensateReservations(reservedIds);
             order.addStatusHistory(OrderStatus.CANCELLED);
             orderRepository.save(order);
-            throw new BusinessRuleException("Echec de reservation de stock dans LISTINGS : " + ex.getMessage());
+            throw new ExternalServiceException("Echec de reservation de stock dans LISTINGS : " + ex.getMessage(), ex);
         }
 
         // 6. Paiement synchrone via PAYMENT
         PaymentResponse paymentResponse;
         try {
-            paymentResponse = paymentClient.processPayment(PaymentRequest.builder()
+            paymentResponse = peerGateway.processPayment(PaymentRequest.builder()
                     .orderId(order.getId())
                     .buyerId(order.getBuyerId())
                     .amount(order.getTotalAmount())
@@ -169,7 +169,7 @@ public class OrderOrchestrationService {
                     .method(request.getPaymentMethod())
                     .idempotencyKey("ORDER-" + order.getId())
                     .build());
-        } catch (FeignException ex) {
+        } catch (FeignException | ExternalServiceException ex) {
             // Compensation Saga : libere le stock et annule la commande
             compensateReservations(reservedIds);
             order.addStatusHistory(OrderStatus.CANCELLED);
@@ -286,30 +286,19 @@ public class OrderOrchestrationService {
         List<String> releasedReservations = new ArrayList<>();
         for (OrderItem item : order.getItems()) {
             if (item.getReservationId() != null && !item.getReservationId().isBlank()) {
-                try {
-                    listingsClient.releaseReservation(item.getReservationId());
-                    releasedReservations.add(item.getReservationId());
-                } catch (FeignException ex) {
-                    throw new ExternalServiceException(
-                            "Erreur lors de la liberation de la reservation " + item.getReservationId()
-                                    + " dans LISTINGS : " + ex.getMessage(), ex);
-                }
+                peerGateway.releaseReservation(item.getReservationId());
+                releasedReservations.add(item.getReservationId());
             }
         }
 
         // 2. Remboursement dans PAYMENT si la commande etait payee/confirmee
         PaymentResponse refundResponse = null;
         if (wasPaid) {
-            try {
-                OrderPaymentStatusDto paymentStatus = paymentClient.getOrderPaymentStatus(orderId);
-                if (paymentStatus != null && paymentStatus.getPaymentId() != null) {
-                    refundResponse = paymentClient.refundPayment(paymentStatus.getPaymentId());
-                } else {
-                    log.warn("Aucun paymentId trouve dans PAYMENT pour la commande {}", orderId);
-                }
-            } catch (FeignException ex) {
-                throw new ExternalServiceException(
-                        "Erreur lors du remboursement de la commande " + orderId + " dans PAYMENT : " + ex.getMessage(), ex);
+            OrderPaymentStatusDto paymentStatus = peerGateway.getOrderPaymentStatus(orderId);
+            if (paymentStatus != null && paymentStatus.getPaymentId() != null) {
+                refundResponse = peerGateway.refundPayment(paymentStatus.getPaymentId());
+            } else {
+                log.warn("Aucun paymentId trouve dans PAYMENT pour la commande {}", orderId);
             }
         }
 
@@ -406,14 +395,7 @@ public class OrderOrchestrationService {
      */
     @Transactional
     public Map<String, Object> syncOrderWithPaymentService(Long orderId) {
-        OrderPaymentStatusDto paymentStatus;
-        try {
-            paymentStatus = paymentClient.getOrderPaymentStatus(orderId);
-        } catch (FeignException.NotFound ex) {
-            throw new ResourceNotFoundException("Aucun paiement trouve dans PAYMENT pour la commande : " + orderId);
-        } catch (FeignException ex) {
-            throw new ExternalServiceException("Microservice PAYMENT indisponible : " + ex.getMessage(), ex);
-        }
+        OrderPaymentStatusDto paymentStatus = peerGateway.getOrderPaymentStatus(orderId);
 
         Order updated = (paymentStatus != null && paymentStatus.getStatus() != null)
                 ? applyPaymentStatusUpdate(orderId, paymentStatus.getStatus(), "Synchronisation PAYMENT")
@@ -485,39 +467,11 @@ public class OrderOrchestrationService {
     }
 
     private UserDto fetchUserOrThrow(UUID buyerId) {
-        try {
-            UserDto user = userClient.getUserById(buyerId);
-            if (user != null) {
-                return user;
-            }
-            log.warn("USER returned null for buyerId={}, falling back to default guest user.", buyerId);
-        } catch (FeignException ex) {
-            log.warn("USER lookup failed for buyerId={} (status={}): {}. Falling back to default guest user.",
-                    buyerId, ex.status(), ex.getMessage());
-        }
-        return UserDto.builder()
-                .id(buyerId)
-                .nom("Guest")
-                .prenom("AutoHub")
-                .email("guest@autohub.tn")
-                .role("BUYER")
-                .langue("fr")
-                .notifEmail(true)
-                .build();
+        return peerGateway.getUserById(buyerId);
     }
 
     private ListingDto fetchListingOrThrow(Long listingId) {
-        try {
-            ListingDto listing = listingsClient.getListingById(listingId);
-            if (listing == null) {
-                throw new ResourceNotFoundException("Annonce introuvable dans LISTINGS avec l'id : " + listingId);
-            }
-            return listing;
-        } catch (FeignException.NotFound ex) {
-            throw new ResourceNotFoundException("Annonce introuvable dans LISTINGS avec l'id : " + listingId);
-        } catch (FeignException ex) {
-            throw new ExternalServiceException("Microservice LISTINGS indisponible : " + ex.getMessage(), ex);
-        }
+        return peerGateway.getListingById(listingId);
     }
 
     private List<CartItemRequest> resolveItemsToBuy(CheckoutOrderRequest request) {
@@ -533,7 +487,7 @@ public class OrderOrchestrationService {
     private void compensateReservations(List<String> reservationIds) {
         for (String reservationId : reservationIds) {
             try {
-                listingsClient.releaseReservation(reservationId);
+                peerGateway.releaseReservation(reservationId);
                 log.info("Saga compensation: released stock reservation {}", reservationId);
             } catch (Exception ex) {
                 log.error("Saga compensation failed for reservation {}: {}", reservationId, ex.getMessage());

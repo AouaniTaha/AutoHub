@@ -1,16 +1,30 @@
 package tn.esprit.autoloc.order.messaging;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.extern.slf4j.Slf4j;
+import org.aopalliance.intercept.MethodInterceptor;
 import org.springframework.amqp.core.*;
+import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFactory;
+import org.springframework.amqp.rabbit.connection.ConnectionFactory;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.support.converter.DefaultJackson2JavaTypeMapper;
 import org.springframework.amqp.support.converter.Jackson2JavaTypeMapper;
 import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.amqp.RabbitTemplateCustomizer;
+import org.springframework.boot.autoconfigure.amqp.SimpleRabbitListenerContainerFactoryConfigurer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import tn.esprit.autoloc.order.security.JwtTokenExtractor;
 
 @Configuration
+@Slf4j
 public class RabbitMQConfig {
 
     @Value("${app.rabbitmq.exchange:autohub.order.exchange}")
@@ -144,5 +158,65 @@ public class RabbitMQConfig {
         typeMapper.setTrustedPackages("*");
         converter.setJavaTypeMapper(typeMapper);
         return converter;
+    }
+
+    /**
+     * Propage automatiquement le jeton Bearer JWT dans l'en-tete AMQP "Authorization"
+     * lors de toute publication asynchrone via RabbitTemplate.
+     */
+    @Bean
+    public MessagePostProcessor jwtPropagationBeforePublishPostProcessor() {
+        return message -> {
+            JwtTokenExtractor.getCurrentBearerToken().ifPresent(bearerToken ->
+                    message.getMessageProperties().setHeader(JwtTokenExtractor.authorizationHeaderName(), bearerToken)
+            );
+            return message;
+        };
+    }
+
+    @Bean
+    public RabbitTemplateCustomizer jwtRabbitTemplateCustomizer(
+            MessagePostProcessor jwtPropagationBeforePublishPostProcessor) {
+        return rabbitTemplate -> rabbitTemplate.addBeforePublishPostProcessors(jwtPropagationBeforePublishPostProcessor);
+    }
+
+    /**
+     * Restaure le SecurityContext a partir de l'en-tete AMQP "Authorization" lors de la
+     * consommation d'un message asynchrone RabbitMQ, puis nettoie le contexte en fin de traitement.
+     */
+    @Bean
+    public SimpleRabbitListenerContainerFactory rabbitListenerContainerFactory(
+            SimpleRabbitListenerContainerFactoryConfigurer configurer,
+            ConnectionFactory connectionFactory,
+            JwtDecoder jwtDecoder,
+            JwtAuthenticationConverter jwtAuthenticationConverter) {
+
+        SimpleRabbitListenerContainerFactory factory = new SimpleRabbitListenerContainerFactory();
+        configurer.configure(factory, connectionFactory);
+
+        factory.setAfterReceivePostProcessors(message -> {
+            Object authHeader = message.getMessageProperties().getHeader(JwtTokenExtractor.authorizationHeaderName());
+            if (authHeader instanceof String headerValue && headerValue.startsWith("Bearer ")) {
+                String token = headerValue.substring(7);
+                try {
+                    Jwt jwt = jwtDecoder.decode(token);
+                    Authentication auth = jwtAuthenticationConverter.convert(jwt);
+                    SecurityContextHolder.getContext().setAuthentication(auth);
+                } catch (Exception ex) {
+                    log.warn("Impossible de restaurer le SecurityContext depuis le message AMQP: {}", ex.getMessage());
+                }
+            }
+            return message;
+        });
+
+        MethodInterceptor clearSecurityContextAdvice = invocation -> {
+            try {
+                return invocation.proceed();
+            } finally {
+                SecurityContextHolder.clearContext();
+            }
+        };
+        factory.setAdviceChain(clearSecurityContextAdvice);
+        return factory;
     }
 }
