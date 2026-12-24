@@ -15,17 +15,25 @@
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
         <processorPath useClasspath="false">
-          <entry name="$MAVEN_REPOSITORY$/org/projectlombok/lombok/1.18.38/lombok-1.18.38.jar" />
           <entry name="$MAVEN_REPOSITORY$/org/projectlombok/lombok/1.18.30/lombok-1.18.30.jar" />
         </processorPath>
-        <module name="Vehicle" />
         <module name="User" />
+      </profile>
+      <profile name="Annotation profile for Vehicle" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <processorPath useClasspath="false">
+          <entry name="$MAVEN_REPOSITORY$/org/projectlombok/lombok/1.18.38/lombok-1.18.38.jar" />
+        </processorPath>
+        <module name="Vehicle" />
       </profile>
     </annotationProcessing>
     <bytecodeTargetLevel>
       <module name="Appointement" target="17" />
       <module name="BackEnd" target="17" />
       <module name="config-server" target="17" />
+      <module name="eureka-server" target="17" />
       <module name="Garage" target="17" />
       <module name="Gateway" target="17" />
       <module name="gateway" target="17" />
