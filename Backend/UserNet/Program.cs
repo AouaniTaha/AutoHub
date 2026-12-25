@@ -6,13 +6,14 @@ using UserNet.Services;
 using Microsoft.EntityFrameworkCore;
 using MassTransit;
 using UserNet.Events;
+using UserNet.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+// builder.Services.AddSwaggerGen();
 builder.Services.AddAuthorization();
 
 // Database
@@ -24,7 +25,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddDiscoveryClient(builder.Configuration);
 
 // HttpClient for Spring service communication
-builder.Services.AddHttpClient<ISpringIntegrationService, Services.SpringIntegrationService>();
+builder.Services.AddHttpClient<ISpringIntegrationService, SpringIntegrationService>();
 builder.Services.AddHttpClient<IMarketplaceService, MarketplaceService>();
 
 // MassTransit for RabbitMQ
@@ -40,10 +41,10 @@ builder.Services.AddMassTransit(x =>
             : (ushort)5672;
         cfg.Host(
             builder.Configuration["RabbitMQ:Host"] ?? "localhost",
+            rabbitPort,
             builder.Configuration["RabbitMQ:VirtualHost"] ?? "/",
             host =>
             {
-                host.Port = rabbitPort;
                 host.Username(builder.Configuration["RabbitMQ:Username"] ?? "guest");
                 host.Password(builder.Configuration["RabbitMQ:Password"] ?? "guest");
             });

@@ -8,7 +8,6 @@ public class ListingDto
     public string? Etat { get; set; }
     public string? Type { get; set; }
     public decimal? Prix { get; set; }
-    public int? Ville { get; set; }
     public int? Stock { get; set; }
     public int? StockReserve { get; set; }
     public string? SellerId { get; set; }

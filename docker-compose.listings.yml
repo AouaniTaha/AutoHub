@@ -1,0 +1,57 @@
+# ==========================================
+# LISTINGS SERVICE - DOCKER COMPOSE
+# ==========================================
+# Team Member: Emir Kefi
+# Run this on Machine 3
+# Pattern: MS container + DB container + Volume
+
+version: '3.8'
+
+networks:
+  autohub-network:
+    driver: bridge
+
+volumes:
+  listings-postgres-data:
+
+services:
+  listings-db:
+    image: postgres:16-alpine
+    container_name: autohub-listings-db
+    networks:
+      - autohub-network
+    environment:
+      POSTGRES_DB: autohub_listings
+      POSTGRES_USER: autohub
+      POSTGRES_PASSWORD: autohub
+    volumes:
+      - listings-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autohub -d autohub_listings"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  listings:
+    build:
+      context: ./Backend/Listings
+    image: autohub/listings:latest
+    container_name: autohub-listings
+    networks:
+      - autohub-network
+    environment:
+      SERVER_PORT: 8083
+      EUREKA_URL: ${EUREKA_URLS:http://localhost:8761/eureka,http://localhost:8762/eureka}
+      DB_URL: jdbc:postgresql://listings-db:5432/autohub_listings
+      DB_USERNAME: autohub
+      DB_PASSWORD: autohub
+      SPRING_RABBITMQ_HOST: ${RABBITMQ_HOST:localhost}
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:autohub}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:autohub}
+    ports:
+      - "8083:8083"
+    depends_on:
+      listings-db:
+        condition: service_healthy
+    restart: unless-stopped

@@ -1,0 +1,56 @@
+# ==========================================
+# APPOINTMENT SERVICE - DOCKER COMPOSE
+# ==========================================
+# Team Member: Adem Brinsi
+# Run this on Machine 4
+# Pattern: MS container + DB container + Volume
+
+version: '3.8'
+
+networks:
+  autohub-network:
+    driver: bridge
+
+volumes:
+  appointment-postgres-data:
+
+services:
+  appointment-db:
+    image: postgres:16-alpine
+    container_name: autohub-appointment-db
+    networks:
+      - autohub-network
+    environment:
+      POSTGRES_DB: autohub_appointment
+      POSTGRES_USER: autohub
+      POSTGRES_PASSWORD: autohub
+    volumes:
+      - appointment-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autohub -d autohub_appointment"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  appointement:
+    build:
+      context: ./Backend/Appointement
+    image: autohub/appointement:latest
+    container_name: autohub-appointement
+    networks:
+      - autohub-network
+    environment:
+      EUREKA_URL: ${EUREKA_URLS:http://localhost:8761/eureka,http://localhost:8762/eureka}
+      DB_URL: jdbc:postgresql://appointment-db:5432/autohub_appointment
+      DB_USERNAME: autohub
+      DB_PASSWORD: autohub
+      SPRING_RABBITMQ_HOST: ${RABBITMQ_HOST:localhost}
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:autohub}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:autohub}
+    ports:
+      - "8084:8084"
+    depends_on:
+      appointment-db:
+        condition: service_healthy
+    restart: unless-stopped

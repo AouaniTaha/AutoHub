@@ -1,0 +1,66 @@
+# ==========================================
+# GARAGE SERVICE - DOCKER COMPOSE
+# ==========================================
+# Team Member: Oussama Belgacem
+# Run this on Machine 5
+# Pattern: MS container + DB container + Volume
+
+version: '3.8'
+
+networks:
+  autohub-network:
+    driver: bridge
+
+volumes:
+  garage-mysql-data:
+
+services:
+  garage-db:
+    image: mysql:8.0
+    container_name: autohub-garage-db
+    networks:
+      - autohub-network
+    environment:
+      MYSQL_DATABASE: autohub_garage
+      MYSQL_USER: autohub
+      MYSQL_PASSWORD: autohub
+      MYSQL_ROOT_PASSWORD: rootpass
+    volumes:
+      - garage-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-prootpass", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  garage:
+    build:
+      context: ./Backend/Garage
+    image: autohub/garage:latest
+    container_name: autohub-garage
+    networks:
+      autohub-network:
+        ipv4_address: 172.28.0.10
+    environment:
+      SERVER_PORT: 8085
+      EUREKA_SERVERS: ${EUREKA_URLS:http://localhost:8761/eureka,http://localhost:8762/eureka}
+      MY_IP: 172.28.0.10
+      DB_URL: jdbc:mysql://garage-db:3306/autohub_garage?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USER: autohub
+      DB_PASSWORD: autohub
+      SPRING_RABBITMQ_HOST: ${RABBITMQ_HOST:localhost}
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:autohub}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:autohub}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:localhost}
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USERNAME:autohub}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:autohub}
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/autohub}
+      SECURITY_ENABLED: "true"
+    ports:
+      - "8085:8085"
+    depends_on:
+      garage-db:
+        condition: service_healthy
+    restart: unless-stopped

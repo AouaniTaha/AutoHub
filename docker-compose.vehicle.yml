@@ -1,0 +1,43 @@
+# ==========================================
+# VEHICLE SERVICE - DOCKER COMPOSE
+# ==========================================
+# Team Member: Mohamed Ali Abidi
+# Run this on Machine 2
+# Pattern: MS container + DB container (H2 in-memory) + Volume
+
+version: '3.8'
+
+networks:
+  autohub-network:
+    driver: bridge
+
+volumes:
+  vehicle-h2-data:
+
+services:
+  vehicle:
+    build:
+      context: ./Backend/Vehicle
+    image: autohub/vehicles:latest
+    container_name: autohub-vehicles
+    networks:
+      - autohub-network
+    environment:
+      SERVER_PORT: 8082
+      EUREKA_URL: ${EUREKA_URLS:http://localhost:8761/eureka,http://localhost:8762/eureka}
+      DB_URL: jdbc:h2:mem:autoloc
+      DB_USERNAME: sa
+      DB_PASSWORD:
+      SPRING_RABBITMQ_HOST: ${RABBITMQ_HOST:localhost}
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:autohub}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:autohub123}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:localhost}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:autohub}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:autohub123}
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/autohub}
+      KEYCLOAK_JWK_SET_URI: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/autohub/protocol/openid-connect/certs}
+    ports:
+      - "8082:8082"
+    volumes:
+      - vehicle-h2-data:/data
+    restart: unless-stopped

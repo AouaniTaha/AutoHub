@@ -1,0 +1,122 @@
+# ==========================================
+# SHARED INFRASTRUCTURE - DOCKER COMPOSE
+# ==========================================
+# Run this on one machine (cloud or dedicated)
+# Contains: Eureka (2 instances), Gateway, RabbitMQ, Keycloak
+# Pattern: Each service in container + Volumes for persistence
+
+version: '3.8'
+
+networks:
+  autohub-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+
+volumes:
+  rabbitmq-data:
+  keycloak-data:
+  eureka-data:
+
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: autohub-rabbitmq
+    networks:
+      - autohub-network
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-autohub}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-autohub}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 15s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: autohub-keycloak
+    command: start-dev --import-realm
+    networks:
+      - autohub-network
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+      KC_HOSTNAME: http://keycloak:8080
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "8180:8080"
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && echo -e 'GET /realms/autohub HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && cat <&3 | grep -q '200 OK'"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  eureka-server:
+    build:
+      context: ./Backend/eureka-server
+    image: autohub/eureka-server:latest
+    container_name: autohub-eureka-server
+    networks:
+      - autohub-network
+    environment:
+      EUREKA_PORT: 8761
+      EUREKA_INSTANCE_HOSTNAME: eureka-server
+      EUREKA_REGISTER_WITH_EUREKA: "true"
+      EUREKA_FETCH_REGISTRY: "true"
+      EUREKA_URL: http://eureka-server-2:8762/eureka
+    ports:
+      - "8761:8761"
+    volumes:
+      - eureka-data:/tmp/eureka
+    restart: unless-stopped
+
+  eureka-server-2:
+    build:
+      context: ./Backend/eureka-server
+    image: autohub/eureka-server:latest
+    container_name: autohub-eureka-server-2
+    networks:
+      - autohub-network
+    environment:
+      EUREKA_PORT: 8762
+      EUREKA_INSTANCE_HOSTNAME: eureka-server-2
+      EUREKA_REGISTER_WITH_EUREKA: "true"
+      EUREKA_FETCH_REGISTRY: "true"
+      EUREKA_URL: http://eureka-server:8761/eureka
+    ports:
+      - "8762:8762"
+    depends_on:
+      - eureka-server
+    restart: unless-stopped
+
+  gateway:
+    build:
+      context: ./Backend/Gateway
+    image: autohub/gateway:latest
+    container_name: autohub-gateway
+    networks:
+      - autohub-network
+    environment:
+      GATEWAY_PORT: 8090
+      EUREKA_URL: http://eureka-server:8761/eureka,http://eureka-server-2:8762/eureka
+    ports:
+      - "8090:8090"
+    depends_on:
+      - eureka-server
+      - eureka-server-2
+    restart: unless-stopped

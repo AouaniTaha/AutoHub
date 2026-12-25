@@ -1,0 +1,162 @@
+spring:
+  application:
+    name: GATEWAY
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            # Listings Service with Circuit Breaker
+            - id: listings
+              uri: lb://listings
+              predicates:
+                - Path=/api/listings/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: listingsCircuitBreaker
+                    fallbackUri: forward:/fallback/listings
+
+            # Listings Reservations
+            - id: listings-reservations
+              uri: lb://listings
+              predicates:
+                - Path=/api/reservations/**
+
+            # Payments Service
+            - id: payments
+              uri: lb://PAYMENT
+              predicates:
+                - Path=/api/payments/**
+
+            # Vehicles Service with Circuit Breaker
+            - id: vehicles
+              uri: lb://vehicles
+              predicates:
+                - Path=/api/vehicles/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: vehiclesCircuitBreaker
+                    fallbackUri: forward:/fallback/vehicles
+
+            # Vehicles Brands
+            - id: vehicles-brands
+              uri: lb://vehicles
+              predicates:
+                - Path=/api/brands/**
+
+            # Vehicles Models
+            - id: vehicles-models
+              uri: lb://vehicles
+              predicates:
+                - Path=/api/models/**
+
+            # Appointments Service
+            - id: appointments
+              uri: lb://APPOINTMENT
+              predicates:
+                - Path=/api/appointments/**
+
+            # Orders Service
+            - id: orders
+              uri: lb://ORDER
+              predicates:
+                - Path=/api/orders/**
+
+            # Carts Service
+            - id: carts
+              uri: lb://ORDER
+              predicates:
+                - Path=/api/carts/**
+
+            # Garage Service
+            - id: garages
+              uri: lb://GARAGE
+              predicates:
+                - Path=/api/garages/**
+
+            # User Service
+            - id: users
+              uri: lb://user
+              predicates:
+                - Path=/api/users/**
+
+      # CORS Configuration
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowed-origin-patterns: "*"
+            allowed-methods:
+              - GET
+              - POST
+              - PUT
+              - PATCH
+              - DELETE
+              - OPTIONS
+            allowed-headers: "*"
+            max-age: 3600
+
+      # Deduplicate CORS headers
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE
+
+  # Swagger/OpenAPI Configuration
+  springdoc:
+    swagger-ui:
+      path: /swagger-ui.html
+    swagger-ui.urls[0].name: Listings
+    swagger-ui.urls[0].url: /listings/v3/api-docs
+    swagger-ui.urls[1].name: Payments
+    swagger-ui.urls[1].url: /payments/v3/api-docs
+    swagger-ui.urls[2].name: Vehicles
+    swagger-ui.urls[2].url: /vehicles/v3/api-docs
+    swagger-ui.urls[3].name: Appointments
+    swagger-ui.urls[3].url: /appointments/v3/api-docs
+    swagger-ui.urls[4].name: Orders
+    swagger-ui.urls[4].url: /orders/v3/api-docs
+    swagger-ui.urls[5].name: Garages
+    swagger-ui.urls[5].url: /garages/v3/api-docs
+    swagger-ui.urls[6].name: Users
+    swagger-ui.urls[6].url: /users/v3/api-docs
+
+server:
+  port: ${GATEWAY_PORT:8090}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URLS:http://localhost:8761/eureka,http://localhost:8762/eureka}
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: true
+    ip-address: ${MY_PUBLIC_IP:127.0.0.1}
+    instance-id: ${spring.application.name}:${MY_PUBLIC_IP:127.0.0.1}:${server.port}
+
+info:
+  app:
+    name: AutoHub
+    version: 1.0.0
+
+# Resilience4j Circuit Breaker Configuration
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+    instances:
+      listingsCircuitBreaker:
+        base-config: default
+      vehiclesCircuitBreaker:
+        base-config: default
+
+logging:
+  level:
+    org.springframework.cloud.gateway: DEBUG
+    reactor.netty.http.client: DEBUG

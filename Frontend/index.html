@@ -1,302 +1,430 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AutoHub Microservices Test Dashboard</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            padding: 20px;
-        }
-        .container {
-            max-width: 1400px;
-            margin: 0 auto;
-        }
-        h1 {
-            color: white;
-            text-align: center;
-            margin-bottom: 30px;
-            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
-        }
-        .service-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
-            gap: 20px;
-            margin-bottom: 30px;
-        }
-        .service-card {
-            background: white;
-            border-radius: 15px;
-            padding: 25px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
-        }
-        .service-card h2 {
-            color: #667eea;
-            margin-bottom: 20px;
-            border-bottom: 2px solid #667eea;
-            padding-bottom: 10px;
-        }
-        .endpoint {
-            margin-bottom: 15px;
-            padding: 15px;
-            background: #f8f9fa;
-            border-radius: 8px;
-            border-left: 4px solid #667eea;
-        }
-        .endpoint h3 {
-            font-size: 14px;
-            color: #333;
-            margin-bottom: 8px;
-        }
-        .endpoint p {
-            font-size: 12px;
-            color: #666;
-            margin-bottom: 10px;
-        }
-        .btn {
-            padding: 8px 16px;
-            border: none;
-            border-radius: 5px;
-            cursor: pointer;
-            font-size: 14px;
-            transition: all 0.3s;
-            margin-right: 5px;
-            margin-bottom: 5px;
-            text-decoration: none;
-            display: inline-block;
-        }
-        .btn-primary {
-            background: #667eea;
-            color: white;
-        }
-        .btn-primary:hover {
-            background: #5568d3;
-        }
-        .btn-success {
-            background: #48bb78;
-            color: white;
-        }
-        .btn-success:hover {
-            background: #38a169;
-        }
-        .btn-warning {
-            background: #ed8936;
-            color: white;
-        }
-        .btn-warning:hover {
-            background: #dd6b20;
-        }
-        .btn-info {
-            background: #4299e1;
-            color: white;
-        }
-        .btn-info:hover {
-            background: #3182ce;
-        }
-        .info-box {
-            background: white;
-            border-radius: 15px;
-            padding: 25px;
-            margin-bottom: 30px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
-        }
-        .info-box h2 {
-            color: #667eea;
-            margin-bottom: 15px;
-        }
-        .info-box ul {
-            margin-left: 20px;
-            color: #333;
-        }
-        .info-box li {
-            margin-bottom: 10px;
-        }
-        .info-box code {
-            background: #f8f9fa;
-            padding: 2px 6px;
-            border-radius: 3px;
-            font-family: 'Courier New', monospace;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AutoHub — Microservices Portal</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #273449;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      min-height: 100vh;
+    }
+    aside {
+      width: 240px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .brand {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand span { color: var(--accent); }
+    nav button {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 9px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.92rem;
+      transition: 0.15s;
+    }
+    nav button:hover { background: var(--panel-2); color: var(--text); }
+    nav button.active { background: var(--accent); color: #fff; font-weight: 600; }
+    .links {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.82rem;
+    }
+    .links a { color: var(--muted); text-decoration: none; }
+    .links a:hover { color: var(--text); }
+    main {
+      flex: 1;
+      padding: 24px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: var(--panel);
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+    .badge.ok { color: var(--ok); border-color: var(--ok); }
+    .badge.err { color: var(--err); border-color: var(--err); }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1.1rem; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+    .btn {
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.88rem;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn.secondary { background: var(--panel-2); border: 1px solid var(--border); }
+    .btn.danger { background: var(--err); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+    pre {
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow-x: auto;
+      font-size: 0.82rem;
+      max-height: 360px;
+      margin: 0;
+    }
+    .hidden { display: none; }
+  </style>
 </head>
 <body>
-    <div class="container">
-        <h1>🚗 AutoHub Microservices Test Dashboard</h1>
-
-        <div class="info-box">
-            <h2>⚠️ CORS Issue Note</h2>
-            <p style="margin-bottom: 15px;">Due to CORS restrictions, this frontend cannot directly call the API gateway. Please use the Swagger UI links below to test each service:</p>
-            <ul>
-                <li><strong>Gateway Swagger:</strong> <a href="http://100.67.163.37:8090/swagger-ui/index.html" target="_blank" class="btn btn-info">Open Gateway Swagger</a></li>
-                <li><strong>Vehicle Service:</strong> <a href="http://100.67.163.37:8090/swagger-ui/index.html?urls.primaryName=Vehicles" target="_blank" class="btn btn-primary">Test Vehicle</a></li>
-                <li><strong>User Service:</strong> <a href="http://100.67.163.37:8090/swagger-ui/index.html?urls.primaryName=Users" target="_blank" class="btn btn-primary">Test User</a></li>
-                <li><strong>Listings Service:</strong> <a href="http://100.67.163.37:8090/swagger-ui/index.html?urls.primaryName=Listings" target="_blank" class="btn btn-primary">Test Listings</a></li>
-                <li><strong>Order Service:</strong> <a href="http://100.67.163.37:8090/swagger-ui/index.html?urls.primaryName=Orders" target="_blank" class="btn btn-primary">Test Orders</a></li>
-                <li><strong>Payment Service:</strong> <a href="http://100.67.163.37:8090/swagger-ui/index.html?urls.primaryName=Payments" target="_blank" class="btn btn-primary">Test Payments</a></li>
-                <li><strong>Appointment Service:</strong> <a href="http://100.67.163.37:8090/swagger-ui/index.html?urls.primaryName=Appointments" target="_blank" class="btn btn-primary">Test Appointments</a></li>
-            </ul>
-        </div>
-
-        <div class="service-grid">
-            <!-- Vehicle Service -->
-            <div class="service-card">
-                <h2>🚗 Vehicle Service Testing Guide</h2>
-                
-                <div class="endpoint">
-                    <h3>Feature 1: Publish Vehicle (Sync + Async)</h3>
-                    <p>Communicates with: User service</p>
-                    <p><strong>Steps:</strong></p>
-                    <ol style="margin-left: 20px; font-size: 12px;">
-                        <li>Create Brand: <code>POST /brands</code> with <code>{"name": "Toyota"}</code></li>
-                        <li>Create Model: <code>POST /models</code> with <code>{"name": "Corolla", "year": 2020, "brandId": 1}</code></li>
-                        <li>Create Vehicle: <code>POST /vehicles</code> with vehicle data</li>
-                        <li>Publish: <code>POST /api/vehicles/{id}/publish</code></li>
-                    </ol>
-                    <a href="http://100.67.163.37:8090/swagger-ui/index.html?urls.primaryName=Vehicles" target="_blank" class="btn btn-primary">Open Vehicle Swagger</a>
-                </div>
-
-                <div class="endpoint">
-                    <h3>Feature 2: Compatible Parts (Sync)</h3>
-                    <p>Communicates with: Listings service</p>
-                    <p><strong>Endpoint:</strong> <code>GET /api/vehicles/{id}/compatible-parts?etat=NEUF&prixMax=1000</code></p>
-                </div>
-
-                <div class="endpoint">
-                    <h3>Feature 3: Reserve Vehicle (Sync Saga)</h3>
-                    <p>Communicates with: User, Order, Payment services</p>
-                    <p><strong>Endpoint:</strong> <code>POST /api/vehicles/{id}/reserve</code></p>
-                    <p><strong>Body:</strong> <code>{"buyerId": 2, "depositAmount": 500}</code></p>
-                </div>
-
-                <div class="endpoint">
-                    <h3>Feature 4: Book Inspection (Sync)</h3>
-                    <p>Communicates with: User, Appointment services</p>
-                    <p><strong>Endpoint:</strong> <code>POST /api/vehicles/{id}/inspection</code></p>
-                </div>
-
-                <div class="endpoint">
-                    <h3>Feature 5-7: Async Events</h3>
-                    <p>Events: vehicle.status.changed, payment.completed, reservation.expiry</p>
-                    <p><strong>To test:</strong> Complete a payment via Payment service, check vehicle becomes SOLD</p>
-                </div>
-            </div>
-
-            <!-- User Service -->
-            <div class="service-card">
-                <h2>👤 User Service Testing Guide</h2>
-                
-                <div class="endpoint">
-                    <h3>Feature 1: Dashboard (Sync - 2+ services)</h3>
-                    <p>Communicates with: Vehicle, Order, Listings services</p>
-                    <p><strong>By ID:</strong> <code>GET /api/users/{id}/dashboard</code></p>
-                    <p><strong>By UUID:</strong> <code>GET /api/users/uuid/{uuid}/dashboard</code></p>
-                    <p><strong>Sample UUID:</strong> <code>550e8400-e29b-41d4-a716-446655440001</code></p>
-                    <a href="http://100.67.163.37:8090/swagger-ui/index.html?urls.primaryName=Users" target="_blank" class="btn btn-primary">Open User Swagger</a>
-                </div>
-
-                <div class="endpoint">
-                    <h3>Feature 2: Seller Reputation (Sync - 2+ services)</h3>
-                    <p>Communicates with: Vehicle, Order services</p>
-                    <p><strong>By ID:</strong> <code>GET /api/users/{id}/reputation</code></p>
-                    <p><strong>By UUID:</strong> <code>GET /api/users/uuid/{uuid}/reputation</code></p>
-                </div>
-
-                <div class="endpoint">
-                    <h3>Feature 3: Suspend User (Async Event)</h3>
-                    <p>Event: user.suspended published to RabbitMQ</p>
-                    <p><strong>By ID:</strong> <code>POST /api/users/{id}/suspend</code></p>
-                    <p><strong>By UUID:</strong> <code>POST /api/users/uuid/{uuid}/suspend</code></p>
-                    <p><strong>Body:</strong> <code>{"reason": "Test suspension"}</code></p>
-                </div>
-
-                <div class="endpoint">
-                    <h3>Feature 4: Event Consumer (Async)</h3>
-                    <p>Consumes: vehicle.status.changed, payment.completed</p>
-                    <p><strong>To test:</strong> Trigger vehicle sale, check reputation increases</p>
-                </div>
-
-                <div class="endpoint">
-                    <h3>Sample Users (data.sql)</h3>
-                    <ul style="margin-left: 20px; font-size: 12px;">
-                        <li><strong>John Doe:</strong> UUID: <code>550e8400-e29b-41d4-a716-446655440001</code>, Rating: 4.5, Sales: 10</li>
-                        <li><strong>Jane Smith:</strong> UUID: <code>550e8400-e29b-41d4-a716-446655440002</code>, Rating: 4.8, Sales: 25</li>
-                        <li><strong>Ahmed Ben Ali:</strong> UUID: <code>550e8400-e29b-41d4-a716-446655440003</code>, Rating: 4.2, Sales: 5</li>
-                    </ul>
-                </div>
-            </div>
-
-            <!-- .NET UserNet Service -->
-            <div class="service-card">
-                <h2>🔷 .NET UserNet Service Testing Guide</h2>
-                
-                <div class="endpoint">
-                    <h3>Feature 1: Dashboard Aggregator (Sync - 2+ services)</h3>
-                    <p>Communicates with: Vehicle, Order, Listings (Spring services)</p>
-                    <p><strong>Endpoint:</strong> <code>GET /api/integration/dashboard/{userId}</code></p>
-                    <p><strong>Run locally:</strong> <code>cd Backend/UserNet && dotnet run</code></p>
-                    <p><strong>Then test:</strong> <code>http://localhost:8081/api/integration/dashboard/1</code></p>
-                </div>
-
-                <div class="endpoint">
-                    <h3>Feature 2: Seller Reputation (Sync - 2+ services)</h3>
-                    <p>Communicates with: Vehicle, Order (Spring services)</p>
-                    <p><strong>Endpoint:</strong> <code>GET /api/integration/reputation/{userId}</code></p>
-                </div>
-
-                <div class="endpoint">
-                    <h3>Feature 3: Notification Consumer (Async)</h3>
-                    <p>Consumes: vehicle.status.changed, payment.completed events</p>
-                    <p><strong>Logs to:</strong> Audit log database</p>
-                </div>
-
-                <div class="endpoint">
-                    <h3>Feature 4: Audit Log (Async)</h3>
-                    <p><strong>Endpoints:</strong></p>
-                    <ul style="margin-left: 20px; font-size: 12px;">
-                        <li><code>GET /api/integration/audit</code> - All logs</li>
-                        <li><code>GET /api/integration/audit/event/{eventType}</code> - Filter by event</li>
-                    </ul>
-                </div>
-            </div>
-        </div>
-
-        <div class="info-box">
-            <h2>📋 Configuration Summary</h2>
-            <table style="width: 100%; border-collapse: collapse; margin-top: 15px;">
-                <tr style="background: #f8f9fa;">
-                    <th style="padding: 10px; text-align: left; border: 1px solid #ddd;">Setting</th>
-                    <th style="padding: 10px; text-align: left; border: 1px solid #ddd;">Value</th>
-                </tr>
-                <tr>
-                    <td style="padding: 10px; border: 1px solid #ddd;">Gateway URL</td>
-                    <td style="padding: 10px; border: 1px solid #ddd;">http://100.67.163.37:8090</td>
-                </tr>
-                <tr>
-                    <td style="padding: 10px; border: 1px solid #ddd;">RabbitMQ Host</td>
-                    <td style="padding: 10px; border: 1px solid #ddd;">100.77.144.36</td>
-                </tr>
-                <tr>
-                    <td style="padding: 10px; border: 1px solid #ddd;">RabbitMQ Port</td>
-                    <td style="padding: 10px; border: 1px solid #ddd;">5672</td>
-                </tr>
-                <tr>
-                    <td style="padding: 10px; border: 1px solid #ddd;">RabbitMQ Username</td>
-                    <td style="padding: 10px; border: 1px solid #ddd;">autohub</td>
-                </tr>
-                <tr>
-                    <td style="padding: 10px; border: 1px solid #ddd;">RabbitMQ Password</td>
-                    <td style="padding: 10px; border: 1px solid #ddd;">autohub123</td>
-                </tr>
-            </table>
-        </div>
+  <aside>
+    <div class="brand">Auto<span>Hub</span></div>
+    <nav id="nav">
+      <button class="active" data-tab="auth">🔐 Auth (Keycloak)</button>
+      <button data-tab="vehicles">🚗 Vehicles</button>
+      <button data-tab="listings">📦 Listings</button>
+      <button data-tab="appointments">📅 Appointments</button>
+      <button data-tab="garages">🔧 Garages</button>
+      <button data-tab="orders">🛒 Orders</button>
+      <button data-tab="payments">💳 Payments</button>
+      <button data-tab="usernet">👤 UserNet (.NET)</button>
+      <button data-tab="sync">⚡ Sync &amp; Async</button>
+    </nav>
+    <div class="links">
+      <a href="http://localhost:8761" target="_blank">Eureka 1 (8761)</a>
+      <a href="http://localhost:8762" target="_blank">Eureka 2 (8762)</a>
+      <a href="http://localhost:8090/swagger-ui.html" target="_blank">Swagger UI (8090)</a>
+      <a href="http://localhost:8090/actuator/health" target="_blank">Gateway Health</a>
+      <a href="http://localhost:15672" target="_blank">RabbitMQ (15672)</a>
+      <a href="http://localhost:8180" target="_blank">Keycloak (8180)</a>
     </div>
+  </aside>
+
+  <main>
+    <header>
+      <div>
+        <strong>API Gateway:</strong>
+        <input id="gatewayUrl" value="http://localhost:8090" style="width:220px;display:inline-block;margin-left:6px" />
+      </div>
+      <div class="row" style="margin:0">
+        <span id="authBadge" class="badge err">Not Authenticated</span>
+        <button class="btn secondary" onclick="logout()">Logout</button>
+      </div>
+    </header>
+
+    <!-- AUTH -->
+    <section id="tab-auth" class="card">
+      <h2>Keycloak Login (OAuth2 / JWT)</h2>
+      <div class="grid">
+        <div>
+          <label>Keycloak Token URL</label>
+          <input id="kcUrl" value="http://localhost:8180/realms/autohub/protocol/openid-connect/token" />
+        </div>
+        <div>
+          <label>Client ID</label>
+          <input id="kcClient" value="autohub-client" />
+        </div>
+        <div>
+          <label>Username (admin / user)</label>
+          <input id="kcUser" value="admin" />
+        </div>
+        <div>
+          <label>Password</label>
+          <input id="kcPass" type="password" value="admin" />
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn" onclick="login()">Sign In &amp; Get JWT</button>
+      </div>
+    </section>
+
+    <!-- VEHICLES -->
+    <section id="tab-vehicles" class="card hidden">
+      <h2>Vehicles Service (/api/vehicles)</h2>
+      <div class="row">
+        <button class="btn" onclick="apiCall('GET', '/api/vehicles')">Load All Vehicles</button>
+        <button class="btn secondary" onclick="apiCall('GET', '/api/brands')">Brands</button>
+        <button class="btn secondary" onclick="apiCall('GET', '/api/models')">Models</button>
+      </div>
+      <div class="grid" style="margin-top:12px">
+        <div><label>VIN</label><input id="vVin" placeholder="1HGCM82633A004352" /></div>
+        <div><label>Year</label><input id="vYear" type="number" value="2024" /></div>
+        <div><label>Price</label><input id="vPrice" type="number" value="25000" /></div>
+      </div>
+      <div class="row">
+        <button class="btn" onclick="createVehicle()">Create Vehicle</button>
+      </div>
+    </section>
+
+    <!-- LISTINGS -->
+    <section id="tab-listings" class="card hidden">
+      <h2>Listings Service (/api/listings)</h2>
+      <div class="row">
+        <button class="btn" onclick="apiCall('GET', '/api/listings')">Load All Listings</button>
+        <button class="btn secondary" onclick="apiCall('GET', '/api/reservations')">Reservations</button>
+      </div>
+      <div class="grid" style="margin-top:12px">
+        <div><label>Title</label><input id="lTitle" placeholder="Brake Pads" /></div>
+        <div><label>Price</label><input id="lPrice" type="number" value="120" /></div>
+        <div><label>Stock</label><input id="lStock" type="number" value="10" /></div>
+      </div>
+      <div class="row">
+        <button class="btn" onclick="createListing()">Create Listing</button>
+      </div>
+    </section>
+
+    <!-- APPOINTMENTS -->
+    <section id="tab-appointments" class="card hidden">
+      <h2>Appointments Service (/api/appointments)</h2>
+      <div class="row">
+        <button class="btn" onclick="apiCall('GET', '/api/appointments')">Load All Appointments</button>
+      </div>
+      <div class="grid" style="margin-top:12px">
+        <div><label>Vehicle ID</label><input id="aVehicleId" type="number" value="1" /></div>
+        <div><label>Garage ID</label><input id="aGarageId" type="number" value="1" /></div>
+        <div><label>Notes</label><input id="aNotes" placeholder="Oil change" /></div>
+      </div>
+      <div class="row">
+        <button class="btn" onclick="createAppointment()">Create Appointment</button>
+      </div>
+    </section>
+
+    <!-- GARAGES -->
+    <section id="tab-garages" class="card hidden">
+      <h2>Garages Service (/api/garages)</h2>
+      <div class="row">
+        <button class="btn" onclick="apiCall('GET', '/api/garages')">Load All Garages</button>
+      </div>
+      <div class="grid" style="margin-top:12px">
+        <div><label>Name</label><input id="gName" placeholder="AutoFix Tunis" /></div>
+        <div><label>City</label><input id="gCity" placeholder="Tunis" /></div>
+      </div>
+      <div class="row">
+        <button class="btn" onclick="createGarage()">Create Garage</button>
+      </div>
+    </section>
+
+    <!-- ORDERS -->
+    <section id="tab-orders" class="card hidden">
+      <h2>Orders Service (/api/orders)</h2>
+      <div class="row">
+        <button class="btn" onclick="apiCall('GET', '/api/orders')">Load All Orders</button>
+        <button class="btn secondary" onclick="apiCall('GET', '/api/carts')">Load Carts</button>
+      </div>
+    </section>
+
+    <!-- PAYMENTS -->
+    <section id="tab-payments" class="card hidden">
+      <h2>Payments Service (/api/payments)</h2>
+      <div class="row">
+        <button class="btn" onclick="apiCall('GET', '/api/payments')">Load All Payments</button>
+      </div>
+    </section>
+
+    <!-- USERNET -->
+    <section id="tab-usernet" class="card hidden">
+      <h2>UserNet (.NET) Service (/api/usernet)</h2>
+      <div class="row">
+        <button class="btn" onclick="apiCall('GET', '/api/usernet/users')">Load Users</button>
+        <button class="btn secondary" onclick="apiCall('GET', '/api/usernet/roles')">Load Roles</button>
+      </div>
+    </section>
+
+    <!-- SYNC & ASYNC -->
+    <section id="tab-sync" class="card hidden">
+      <h2>Sync, Async &amp; Resilience4j Tester</h2>
+      <div class="row">
+        <button class="btn" onclick="apiCall('GET', '/actuator/health')">Gateway Health</button>
+        <button class="btn secondary" onclick="apiCall('GET', '/fallback/vehicles')">Test Fallback (/fallback/vehicles)</button>
+        <button class="btn secondary" onclick="apiCall('GET', '/api/usernet/users/1/dashboard')">UserNet Sync Dashboard</button>
+      </div>
+    </section>
+
+    <div class="card">
+      <h2>Response Output</h2>
+      <pre id="output">Ready. Sign in via Keycloak or call an endpoint through Gateway (http://localhost:8090).</pre>
+    </div>
+  </main>
+
+  <script>
+    let jwtToken = localStorage.getItem('autohub_jwt') || '';
+    updateAuthBadge();
+
+    document.querySelectorAll('#nav button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#nav button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('main section').forEach(s => s.classList.add('hidden'));
+        document.getElementById('tab-' + btn.dataset.tab).classList.remove('hidden');
+      });
+    });
+
+    function updateAuthBadge() {
+      const badge = document.getElementById('authBadge');
+      if (jwtToken) {
+        badge.textContent = 'Authenticated (JWT)';
+        badge.className = 'badge ok';
+      } else {
+        badge.textContent = 'Not Authenticated';
+        badge.className = 'badge err';
+      }
+    }
+
+    function show(data) {
+      document.getElementById('output').textContent =
+        typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+    }
+
+    async function login() {
+      const url = document.getElementById('kcUrl').value;
+      const body = new URLSearchParams({
+        grant_type: 'password',
+        client_id: document.getElementById('kcClient').value,
+        username: document.getElementById('kcUser').value,
+        password: document.getElementById('kcPass').value
+      });
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body
+        });
+        const data = await res.json();
+        if (data.access_token) {
+          jwtToken = data.access_token;
+          localStorage.setItem('autohub_jwt', jwtToken);
+          updateAuthBadge();
+        }
+        show(data);
+      } catch (e) {
+        show('Login error: ' + e.message);
+      }
+    }
+
+    function logout() {
+      jwtToken = '';
+      localStorage.removeItem('autohub_jwt');
+      updateAuthBadge();
+      show('Logged out.');
+    }
+
+    async function apiCall(method, path, payload) {
+      const gw = document.getElementById('gatewayUrl').value.replace(/\/$/, '');
+      const headers = { 'Content-Type': 'application/json' };
+      if (jwtToken) headers['Authorization'] = 'Bearer ' + jwtToken;
+      try {
+        const res = await fetch(gw + path, {
+          method,
+          headers,
+          body: payload ? JSON.stringify(payload) : undefined
+        });
+        const text = await res.text();
+        try { show({ status: res.status, data: JSON.parse(text) }); }
+        catch { show({ status: res.status, data: text }); }
+      } catch (e) {
+        show('Request error: ' + e.message);
+      }
+    }
+
+    function createVehicle() {
+      apiCall('POST', '/api/vehicles', {
+        vin: document.getElementById('vVin').value,
+        year: Number(document.getElementById('vYear').value),
+        price: Number(document.getElementById('vPrice').value)
+      });
+    }
+    function createListing() {
+      apiCall('POST', '/api/listings', {
+        titre: document.getElementById('lTitle').value,
+        prix: Number(document.getElementById('lPrice').value),
+        stock: Number(document.getElementById('lStock').value)
+      });
+    }
+    function createAppointment() {
+      apiCall('POST', '/api/appointments', {
+        vehicleId: Number(document.getElementById('aVehicleId').value),
+        garageId: Number(document.getElementById('aGarageId').value),
+        notes: document.getElementById('aNotes').value
+      });
+    }
+    function createGarage() {
+      apiCall('POST', '/api/garages', {
+        name: document.getElementById('gName').value,
+        city: document.getElementById('gCity').value
+      });
+    }
+  </script>
 </body>
 </html>

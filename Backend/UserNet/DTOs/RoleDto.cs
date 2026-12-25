@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace UserNet.DTOs;
 
-public classDto
+public class RoleDto
 {
     public long Id { get; set; }
 

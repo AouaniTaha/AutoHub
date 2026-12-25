@@ -1,0 +1,59 @@
+# ==========================================
+# USER SERVICE - DOCKER COMPOSE
+# ==========================================
+# Team Member: Taha Aouini
+# Run this on Machine 1
+# Pattern: MS container + DB container + Volume
+
+version: '3.8'
+
+networks:
+  autohub-network:
+    driver: bridge
+
+volumes:
+  user-postgres-data:
+
+services:
+  user-db:
+    image: postgres:16-alpine
+    container_name: autohub-user-db
+    networks:
+      - autohub-network
+    environment:
+      POSTGRES_DB: autohub_user
+      POSTGRES_USER: autohub
+      POSTGRES_PASSWORD: autohub
+    volumes:
+      - user-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autohub -d autohub_user"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  user:
+    build:
+      context: ./Backend/User
+    image: autohub/user:latest
+    container_name: autohub-user
+    networks:
+      - autohub-network
+    environment:
+      SERVER_PORT: 8081
+      EUREKA_URL: ${EUREKA_URLS:http://localhost:8761/eureka,http://localhost:8762/eureka}
+      DB_URL: jdbc:postgresql://user-db:5432/autohub_user
+      DB_USERNAME: autohub
+      DB_PASSWORD: autohub
+      SPRING_RABBITMQ_HOST: ${RABBITMQ_HOST:localhost}
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:autohub}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:autohub}
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/autohub}
+      KEYCLOAK_JWK_SET_URI: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/autohub/protocol/openid-connect/certs}
+    ports:
+      - "8081:8081"
+    depends_on:
+      user-db:
+        condition: service_healthy
+    restart: unless-stopped

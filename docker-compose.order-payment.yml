@@ -1,0 +1,97 @@
+# ==========================================
+# ORDER & PAYMENT SERVICES - DOCKER COMPOSE
+# ==========================================
+# Team Member: Oussema Trabelsi
+# Run this on Machine 6
+# Pattern: MS containers + DB containers + Volumes
+
+version: '3.8'
+
+networks:
+  autohub-network:
+    driver: bridge
+
+volumes:
+  order-postgres-data:
+  payment-postgres-data:
+
+services:
+  order-db:
+    image: postgres:16-alpine
+    container_name: autohub-order-db
+    networks:
+      - autohub-network
+    environment:
+      POSTGRES_DB: autohub_order
+      POSTGRES_USER: autohub
+      POSTGRES_PASSWORD: autohub
+    volumes:
+      - order-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autohub -d autohub_order"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  payment-db:
+    image: postgres:16-alpine
+    container_name: autohub-payment-db
+    networks:
+      - autohub-network
+    environment:
+      POSTGRES_DB: autohub_payment
+      POSTGRES_USER: autohub
+      POSTGRES_PASSWORD: autohub
+    volumes:
+      - payment-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autohub -d autohub_payment"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  order:
+    build:
+      context: ./Backend/Order
+    image: autohub/order:latest
+    container_name: autohub-order
+    networks:
+      - autohub-network
+    environment:
+      EUREKA_URL: ${EUREKA_URLS:http://localhost:8761/eureka,http://localhost:8762/eureka}
+      DB_URL: jdbc:postgresql://order-db:5432/autohub_order
+      DB_USERNAME: autohub
+      DB_PASSWORD: autohub
+      SPRING_RABBITMQ_HOST: ${RABBITMQ_HOST:localhost}
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:autohub}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:autohub}
+    ports:
+      - "8086:8086"
+    depends_on:
+      order-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  payment:
+    build:
+      context: ./Backend/Payment
+    image: autohub/payment:latest
+    container_name: autohub-payment
+    networks:
+      - autohub-network
+    environment:
+      EUREKA_URL: ${EUREKA_URLS:http://localhost:8761/eureka,http://localhost:8762/eureka}
+      DB_URL: jdbc:postgresql://payment-db:5432/autohub_payment
+      DB_USERNAME: autohub
+      DB_PASSWORD: autohub
+      SPRING_RABBITMQ_HOST: ${RABBITMQ_HOST:localhost}
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:autohub}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:autohub}
+    ports:
+      - "8087:8087"
+    depends_on:
+      payment-db:
+        condition: service_healthy
+    restart: unless-stopped

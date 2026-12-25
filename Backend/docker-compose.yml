@@ -213,28 +213,6 @@ services:
       retries: 10
     restart: unless-stopped
 
-  user:
-    build:
-      context: ./User
-    networks:
-      - autohub-network
-    environment:
-      SERVER_PORT: 8081
-      EUREKA_URL: http://eureka-server:8761/eureka,http://eureka-server-2:8762/eureka
-      DB_URL: jdbc:postgresql://user-db:5432/autohub_user
-      DB_USERNAME: autohub
-      DB_PASSWORD: autohub
-      KEYCLOAK_ISSUER_URI: http://keycloak:8080/realms/autohub
-      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/autohub/protocol/openid-connect/certs
-    depends_on:
-      user-db:
-        condition: service_healthy
-      eureka-server:
-        condition: service_started
-      keycloak:
-        condition: service_started
-    restart: unless-stopped
-
   vehicles:
     build:
       context: ./Vehicle
@@ -251,6 +229,9 @@ services:
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-autohub}
       KEYCLOAK_ISSUER_URI: http://keycloak:8080/realms/autohub
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/autohub/protocol/openid-connect/certs
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-autohub}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-autohub}
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -275,6 +256,9 @@ services:
       DB_URL: jdbc:postgresql://listings-db:5432/autohub_listings
       DB_USERNAME: autohub
       DB_PASSWORD: autohub
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-autohub}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-autohub}
     depends_on:
       listings-db:
         condition: service_healthy
@@ -294,6 +278,9 @@ services:
       DB_URL: jdbc:postgresql://appointment-db:5432/autohub_appointment
       DB_USERNAME: autohub
       DB_PASSWORD: autohub
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-autohub}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-autohub}
     depends_on:
       appointment-db:
         condition: service_healthy
@@ -314,14 +301,15 @@ services:
       DB_URL: jdbc:mysql://garage-db:3306/autohub_garage?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       DB_USER: autohub
       DB_PASSWORD: autohub
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-autohub}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-autohub}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
       RABBITMQ_USER: ${RABBITMQ_USERNAME:-autohub}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-autohub}
       KEYCLOAK_ISSUER_URI: http://keycloak:8080/realms/autohub
       SECURITY_ENABLED: "true"
-    ports:
-      - "8085:8085"
     depends_on:
       garage-db:
         condition: service_healthy
@@ -343,6 +331,9 @@ services:
       DB_URL: jdbc:postgresql://order-db:5432/autohub_order
       DB_USERNAME: autohub
       DB_PASSWORD: autohub
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-autohub}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-autohub}
     depends_on:
       order-db:
         condition: service_healthy
@@ -360,6 +351,9 @@ services:
       DB_URL: jdbc:postgresql://payment-db:5432/autohub_payment
       DB_USERNAME: autohub
       DB_PASSWORD: autohub
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-autohub}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-autohub}
     depends_on:
       payment-db:
         condition: service_healthy
