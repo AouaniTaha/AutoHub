@@ -15,6 +15,7 @@ volumes:
   listings-postgres-data:
   order-postgres-data:
   payment-postgres-data:
+  vm-data:
 
 services:
   rabbitmq:
@@ -315,6 +316,8 @@ services:
     networks:
       autohub-network:
         ipv4_address: 172.29.0.10
+    ports:
+      - "8085:8085"
     environment:
       SERVER_PORT: 8085
       EUREKA_SERVERS: http://eureka-server:8761/eureka,http://eureka-server-2:8762/eureka
@@ -442,6 +445,24 @@ services:
         condition: service_started
       keycloak:
         condition: service_started
+    restart: unless-stopped
+
+  victoriametrics:
+    image: victoriametrics/victoria-metrics:v1.111.0
+    profiles: ["monitoring"]
+    networks:
+      - autohub-network
+    command:
+      - "-promscrape.config=/etc/vm-scrape.yml"
+      - "-storageDataPath=/victoria-metrics-data"
+      - "-retentionPeriod=7d"
+    volumes:
+      - ./monitoring/vm-scrape.yml:/etc/vm-scrape.yml:ro
+      - vm-data:/victoria-metrics-data
+    ports:
+      - "8428:8428"
+    depends_on:
+      - garage
     restart: unless-stopped
 
   frontend:

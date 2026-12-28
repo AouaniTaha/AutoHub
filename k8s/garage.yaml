@@ -1,0 +1,105 @@
+# CI-only demo manifest (throwaway kind cluster; test credentials only).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: garage-db
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: garage-db }
+  template:
+    metadata:
+      labels: { app: garage-db }
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.0
+          env:
+            - { name: MYSQL_ROOT_PASSWORD, value: ci-only }
+            - { name: MYSQL_DATABASE, value: autohub_garage }
+          ports:
+            - containerPort: 3306
+          readinessProbe:
+            exec:
+              command: ["mysqladmin", "ping", "-h", "127.0.0.1", "-pci-only", "--silent"]
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 5
+            retries: 30
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/mysql }
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: garage-db
+spec:
+  selector: { app: garage-db }
+  ports:
+    - port: 3306
+      targetPort: 3306
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: garage
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: garage }
+  template:
+    metadata:
+      labels: { app: garage }
+    spec:
+      containers:
+        - name: garage
+          image: garage:ci
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8085
+          env:
+            - { name: SERVER_PORT, value: "8085" }
+            - name: DB_URL
+              value: "jdbc:mysql://garage-db:3306/autohub_garage?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+            - { name: DB_USER, value: root }
+            - { name: DB_PASSWORD, value: ci-only }
+            # Standalone demo: no Eureka, no broker, no Keycloak outbound calls.
+            - { name: EUREKA_CLIENT_ENABLED, value: "false" }
+            - { name: EUREKA_CLIENT_REGISTER_WITH_EUREKA, value: "false" }
+            - { name: EUREKA_CLIENT_FETCH_REGISTRY, value: "false" }
+            - { name: SPRING_RABBITMQ_LISTENER_SIMPLE_AUTO_STARTUP, value: "false" }
+            - { name: GARAGE_RABBIT_BINDINGS_ENABLED, value: "false" }
+            - { name: SECURITY_ENABLED, value: "false" }
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8085
+            initialDelaySeconds: 30
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8085
+            initialDelaySeconds: 60
+            periodSeconds: 15
+            timeoutSeconds: 3
+          volumeMounts:
+            - { name: logs, mountPath: /var/log/garage }
+      volumes:
+        - name: logs
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: garage
+spec:
+  selector: { app: garage }
+  ports:
+    - port: 8085
+      targetPort: 8085

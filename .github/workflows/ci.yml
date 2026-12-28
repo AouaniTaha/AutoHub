@@ -1,0 +1,70 @@
+name: garage-ci
+on: [push, pull_request]
+env:
+  GARAGE_DIR: Backend/Garage
+jobs:
+  build-test-deploy:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only
+          MYSQL_DATABASE: autohub_garage_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-only --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Test (Garage unit + Spring context against MySQL)
+        run: mvn -B test
+        working-directory: ${{ env.GARAGE_DIR }}
+        env:
+          DB_USER: root
+          DB_PASSWORD: ci-only
+          TEST_DB_URL: jdbc:mysql://127.0.0.1:3306/autohub_garage_test?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      - name: Build image
+        run: docker build -t garage:ci "$GARAGE_DIR"
+      - name: Create Kubernetes cluster
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: ci
+      - name: Deploy Garage + MySQL
+        run: |
+          kind load docker-image garage:ci --name ci
+          kubectl apply -f k8s/garage.yaml
+          kubectl rollout status deploy/garage-db --timeout=180s
+          kubectl rollout status deploy/garage --timeout=300s
+          kubectl wait --for=condition=Ready pod -l app=garage --timeout=180s
+          kubectl get pods -o wide
+      - name: Smoke test via port-forward
+        run: |
+          kubectl port-forward svc/garage 18085:8085 >/tmp/pf.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18085/actuator/health | grep -q '"status":"UP"'; then
+              echo "Garage health UP"; exit 0
+            fi
+            sleep 2
+          done
+          echo "Garage did not become UP"; cat /tmp/pf.log; exit 1
+      - name: Self-healing demo (delete the pods, Kubernetes recreates them)
+        run: |
+          kubectl delete pod -l app=garage
+          kubectl rollout status deploy/garage --timeout=300s
+          kubectl wait --for=condition=Ready pod -l app=garage --timeout=180s
+          kubectl get pods
+      - name: Logs if something failed
+        if: failure()
+        run: |
+          kubectl get pods -o wide || true
+          kubectl describe pods -l app=garage | tail -60 || true
+          kubectl logs deploy/garage --tail=120 || true
+          kubectl logs deploy/garage-db --tail=40 || true
