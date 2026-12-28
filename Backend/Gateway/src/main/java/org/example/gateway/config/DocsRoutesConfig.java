@@ -2,6 +2,7 @@ package org.example.gateway.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
 import org.springframework.context.annotation.Bean;
@@ -14,7 +15,8 @@ import java.util.Map;
 @Configuration
 public class DocsRoutesConfig {
 
-    private static final String GATEWAY_URL = "http://100.67.163.37:8090";
+    @Value("${gateway.public-url:http://localhost:8090}")
+    private String gatewayUrl;
     private final ObjectMapper mapper = new ObjectMapper();
 
     @Bean
@@ -35,7 +37,7 @@ public class DocsRoutesConfig {
                         .modifyResponseBody(String.class, String.class, (exchange, body) -> {
                             try {
                                 ObjectNode root = (ObjectNode) mapper.readTree(body);
-                                root.putArray("servers").addObject().put("url", GATEWAY_URL);
+                                root.putArray("servers").addObject().put("url", gatewayUrl);
                                 return Mono.just(mapper.writeValueAsString(root));
                             } catch (Exception e) {
                                 return Mono.just(body);

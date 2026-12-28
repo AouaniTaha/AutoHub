@@ -119,6 +119,7 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await dbContext.Database.EnsureCreatedAsync();
     var connection = dbContext.Database.GetDbConnection();
     await dbContext.Database.OpenConnectionAsync();
     await using var command = connection.CreateCommand();

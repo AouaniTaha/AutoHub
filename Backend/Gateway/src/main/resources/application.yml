@@ -82,6 +82,14 @@ spring:
               predicates:
                 - Path=/api/users/**
 
+            # UserNet (.NET) shared service
+            - id: usernet
+              uri: lb://user
+              predicates:
+                - Path=/api/usernet/**
+              filters:
+                - RewritePath=/api/usernet/(?<rest>.*), /api/${rest}
+
       # CORS Configuration
       globalcors:
         cors-configurations:
@@ -126,7 +134,7 @@ server:
 eureka:
   client:
     service-url:
-      defaultZone: http://localhost:8761/eureka,http://localhost:8762/eureka
+      defaultZone: ${EUREKA_URLS:http://localhost:8761/eureka,http://localhost:8762/eureka}
     register-with-eureka: true
     fetch-registry: true
   instance:
