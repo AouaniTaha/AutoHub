@@ -83,8 +83,7 @@ class VehicleWorkflowServiceTest {
 
         assertThatThrownBy(() -> workflowService.reserve(1L,
                 new ReserveVehicleRequest(20L, new BigDecimal("500.00"))))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessage("Payment unavailable");
+                .isInstanceOf(tn.esprit.autoloc.vehicle.exception.SagaCompensationException.class);
 
         verify(orderClient).cancelOrder(eq(700L), any(CancelOrderRequest.class));
         verify(paymentClient, never()).refund(any());

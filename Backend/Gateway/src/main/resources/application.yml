@@ -6,16 +6,11 @@ spring:
       server:
         webflux:
           routes:
-            # Listings Service with Circuit Breaker
+            # Listings Service
             - id: listings
               uri: lb://listings
               predicates:
                 - Path=/api/listings/**
-              filters:
-                - name: CircuitBreaker
-                  args:
-                    name: listingsCircuitBreaker
-                    fallbackUri: forward:/fallback/listings
 
             # Listings Reservations
             - id: listings-reservations
@@ -29,16 +24,11 @@ spring:
               predicates:
                 - Path=/api/payments/**
 
-            # Vehicles Service with Circuit Breaker
+            # Vehicles Service
             - id: vehicles
               uri: lb://vehicles
               predicates:
                 - Path=/api/vehicles/**
-              filters:
-                - name: CircuitBreaker
-                  args:
-                    name: vehiclesCircuitBreaker
-                    fallbackUri: forward:/fallback/vehicles
 
             # Vehicles Brands
             - id: vehicles-brands
@@ -82,6 +72,12 @@ spring:
               predicates:
                 - Path=/api/users/**
 
+            # UserNet Service (.NET shared service)
+            - id: usernet
+              uri: lb://USER
+              predicates:
+                - Path=/api/usernet/**
+
       # CORS Configuration
       globalcors:
         cors-configurations:
@@ -119,6 +115,8 @@ spring:
     swagger-ui.urls[5].url: /garages/v3/api-docs
     swagger-ui.urls[6].name: Users
     swagger-ui.urls[6].url: /users/v3/api-docs
+    swagger-ui.urls[7].name: UserNet
+    swagger-ui.urls[7].url: /usernet/swagger/v1/swagger.json
 
 server:
   port: 8090

@@ -171,10 +171,10 @@ public class VehicleWorkflowService {
             RemotePaymentDto payment = paymentClient.createPayment(
                     new PaymentRequest(orderId, buyerUuid, request.depositAmount(), "TND",
                             "CARD", idempotencyKey, false, false));
-            depositResponseReceived = true;
             if (payment == null || payment.id() == null) {
                 throw new IllegalStateException("Payment service did not return a payment id");
             }
+            depositResponseReceived = true;
             paymentId = payment.id();
 
             vehicle.setReservedBy(request.buyerId());

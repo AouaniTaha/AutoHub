@@ -220,8 +220,10 @@
       </div>
       <div class="grid" style="margin-top:12px">
         <div><label>VIN</label><input id="vVin" placeholder="1HGCM82633A004352" /></div>
-        <div><label>Year</label><input id="vYear" type="number" value="2024" /></div>
+        <div><label>License Plate</label><input id="vLicensePlate" placeholder="ABC-123" /></div>
+        <div><label>Mileage</label><input id="vMileage" type="number" value="50000" /></div>
         <div><label>Price</label><input id="vPrice" type="number" value="25000" /></div>
+        <div><label>Model ID</label><input id="vModelId" type="number" value="1" /></div>
       </div>
       <div class="row">
         <button class="btn" onclick="createVehicle()">Create Vehicle</button>
@@ -236,7 +238,22 @@
         <button class="btn secondary" onclick="apiCall('GET', '/api/reservations')">Reservations</button>
       </div>
       <div class="grid" style="margin-top:12px">
+        <div><label>Seller ID</label><input id="lSellerId" placeholder="UUID" /></div>
         <div><label>Title</label><input id="lTitle" placeholder="Brake Pads" /></div>
+        <div><label>Category</label><input id="lCategorie" placeholder="Frein" /></div>
+        <div><label>State</label>
+          <select id="lEtat">
+            <option value="NEUF">NEUF</option>
+            <option value="OCCASION">OCCASION</option>
+            <option value="CASSE">CASSE</option>
+          </select>
+        </div>
+        <div><label>Type</label>
+          <select id="lType">
+            <option value="OEM">OEM</option>
+            <option value="AFTERMARKET">AFTERMARKET</option>
+          </select>
+        </div>
         <div><label>Price</label><input id="lPrice" type="number" value="120" /></div>
         <div><label>Stock</label><input id="lStock" type="number" value="10" /></div>
       </div>
@@ -252,8 +269,10 @@
         <button class="btn" onclick="apiCall('GET', '/api/appointments')">Load All Appointments</button>
       </div>
       <div class="grid" style="margin-top:12px">
+        <div><label>Customer ID</label><input id="aCustomerId" placeholder="UUID" /></div>
         <div><label>Vehicle ID</label><input id="aVehicleId" type="number" value="1" /></div>
         <div><label>Garage ID</label><input id="aGarageId" type="number" value="1" /></div>
+        <div><label>Start At</label><input id="aStartAt" type="datetime-local" /></div>
         <div><label>Notes</label><input id="aNotes" placeholder="Oil change" /></div>
       </div>
       <div class="row">
@@ -268,8 +287,9 @@
         <button class="btn" onclick="apiCall('GET', '/api/garages')">Load All Garages</button>
       </div>
       <div class="grid" style="margin-top:12px">
-        <div><label>Name</label><input id="gName" placeholder="AutoFix Tunis" /></div>
-        <div><label>City</label><input id="gCity" placeholder="Tunis" /></div>
+        <div><label>Owner ID</label><input id="gOwnerId" placeholder="UUID" /></div>
+        <div><label>Name (nom)</label><input id="gNom" placeholder="AutoFix Tunis" /></div>
+        <div><label>City (ville)</label><input id="gVille" placeholder="Tunis" /></div>
       </div>
       <div class="row">
         <button class="btn" onclick="createGarage()">Create Garage</button>
@@ -401,28 +421,37 @@
     function createVehicle() {
       apiCall('POST', '/api/vehicles', {
         vin: document.getElementById('vVin').value,
-        year: Number(document.getElementById('vYear').value),
-        price: Number(document.getElementById('vPrice').value)
+        licensePlate: document.getElementById('vLicensePlate').value,
+        mileage: Number(document.getElementById('vMileage').value),
+        price: Number(document.getElementById('vPrice').value),
+        modelId: Number(document.getElementById('vModelId').value)
       });
     }
     function createListing() {
       apiCall('POST', '/api/listings', {
+        sellerId: document.getElementById('lSellerId').value,
         titre: document.getElementById('lTitle').value,
+        categorie: document.getElementById('lCategorie').value,
+        etat: document.getElementById('lEtat').value,
+        type: document.getElementById('lType').value,
         prix: Number(document.getElementById('lPrice').value),
         stock: Number(document.getElementById('lStock').value)
       });
     }
     function createAppointment() {
       apiCall('POST', '/api/appointments', {
+        customerId: document.getElementById('aCustomerId').value,
         vehicleId: Number(document.getElementById('aVehicleId').value),
         garageId: Number(document.getElementById('aGarageId').value),
+        startAt: document.getElementById('aStartAt').value,
         notes: document.getElementById('aNotes').value
       });
     }
     function createGarage() {
       apiCall('POST', '/api/garages', {
-        name: document.getElementById('gName').value,
-        city: document.getElementById('gCity').value
+        ownerId: document.getElementById('gOwnerId').value,
+        nom: document.getElementById('gNom').value,
+        ville: document.getElementById('gVille').value
       });
     }
   </script>
