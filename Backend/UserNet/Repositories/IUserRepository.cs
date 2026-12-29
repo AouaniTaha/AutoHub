@@ -5,6 +5,7 @@ namespace UserNet.Repositories;
 public interface IUserRepository
 {
     Task<User?> GetByIdAsync(long id);
+    Task<User?> GetByUuidAsync(string uuid);
     Task<User?> GetByEmailAsync(string email);
     Task<IEnumerable<User>> GetAllAsync();
     Task<IEnumerable<User>> GetByRoleIdAsync(long roleId);

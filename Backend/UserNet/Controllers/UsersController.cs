@@ -38,6 +38,15 @@ public class UsersController : ControllerBase
         return Ok(user);
     }
 
+    [HttpGet("uuid/{uuid}")]
+    public async Task<ActionResult<UserDto>> GetByUuid(string uuid)
+    {
+        var user = await _userService.GetByUuidAsync(uuid);
+        if (user == null)
+            return NotFound();
+        return Ok(user);
+    }
+
     [HttpGet("email/{email}")]
     public async Task<ActionResult<UserDto>> GetByEmail(string email)
     {

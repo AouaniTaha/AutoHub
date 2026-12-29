@@ -7,7 +7,7 @@ import tn.esprit.autoloc.order.client.dto.UserDto;
 
 import java.util.UUID;
 
-@FeignClient(name = "user", url = "${feign.client.url.user:}", path = "/api/users")
+@FeignClient(name = "USERNET", url = "${feign.client.url.user:}", path = "/api/users")
 public interface UserClient {
 
     /**

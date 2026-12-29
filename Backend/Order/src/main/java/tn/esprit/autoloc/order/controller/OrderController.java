@@ -44,6 +44,12 @@ public class OrderController {
         return ResponseEntity.ok(orderService.getOrderById(id));
     }
 
+    @Operation(tags = TAG_CRUD, summary = "List orders by buyer UUID")
+    @GetMapping("/buyer/{buyerId}")
+    public ResponseEntity<List<Order>> getOrdersByBuyerId(@PathVariable UUID buyerId) {
+        return ResponseEntity.ok(orderService.getOrdersByBuyerId(buyerId));
+    }
+
     @Operation(tags = TAG_CRUD, summary = "Create a basic order (PENDING)")
     @PostMapping
     public ResponseEntity<Order> createOrder(@Valid @RequestBody CreateOrderRequest request) {

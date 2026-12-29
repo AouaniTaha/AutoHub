@@ -1,15 +1,20 @@
 {
   "realm": "autohub",
   "enabled": true,
+  "displayName": "AutoHub",
   "sslRequired": "none",
-  "registrationAllowed": false,
+  "registrationAllowed": true,
+  "defaultRoles": ["USER", "CUSTOMER", "BUYER"],
   "roles": {
     "realm": [
+      { "name": "ADMIN" },
+      { "name": "USER" },
       { "name": "CUSTOMER" },
+      { "name": "BUYER" },
+      { "name": "SELLER" },
       { "name": "MECHANIC" },
       { "name": "SHOP" },
-      { "name": "GARAGE" },
-      { "name": "ADMIN" }
+      { "name": "GARAGE" }
     ]
   },
   "clients": [
@@ -17,14 +22,48 @@
       "clientId": "autohub-client",
       "name": "AutoHub Web Client",
       "enabled": true,
+      "protocol": "openid-connect",
       "publicClient": true,
       "directAccessGrantsEnabled": true,
       "standardFlowEnabled": true,
       "redirectUris": ["*"],
       "webOrigins": ["*"]
+    },
+    {
+      "clientId": "autohub-order-client",
+      "name": "AutoHub Order Microservice Client",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "autohub-order-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": true,
+      "redirectUris": ["*"],
+      "webOrigins": ["*"]
     }
   ],
   "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin@autohub.tn",
+      "firstName": "Admin",
+      "lastName": "AutoHub",
+      "credentials": [{ "type": "password", "value": "admin", "temporary": false }],
+      "realmRoles": ["ADMIN", "GARAGE", "BUYER", "SELLER", "USER", "CUSTOMER"]
+    },
+    {
+      "username": "user",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "user@autohub.tn",
+      "firstName": "Standard",
+      "lastName": "User",
+      "credentials": [{ "type": "password", "value": "user", "temporary": false }],
+      "realmRoles": ["USER", "BUYER", "CUSTOMER"]
+    },
     {
       "username": "customer",
       "enabled": true,
@@ -33,7 +72,27 @@
       "firstName": "Client",
       "lastName": "Test",
       "credentials": [{ "type": "password", "value": "customer", "temporary": false }],
-      "realmRoles": ["CUSTOMER"]
+      "realmRoles": ["CUSTOMER", "BUYER", "USER"]
+    },
+    {
+      "username": "buyer",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "buyer@autohub.tn",
+      "firstName": "Emir",
+      "lastName": "Buyer",
+      "credentials": [{ "type": "password", "value": "buyer123", "temporary": false }],
+      "realmRoles": ["BUYER", "CUSTOMER", "USER"]
+    },
+    {
+      "username": "seller",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "seller@autohub.tn",
+      "firstName": "Sami",
+      "lastName": "Seller",
+      "credentials": [{ "type": "password", "value": "seller123", "temporary": false }],
+      "realmRoles": ["SELLER", "USER"]
     },
     {
       "username": "garage",
@@ -43,17 +102,7 @@
       "firstName": "Garage",
       "lastName": "Owner",
       "credentials": [{ "type": "password", "value": "garage", "temporary": false }],
-      "realmRoles": ["GARAGE"]
-    },
-    {
-      "username": "admin",
-      "enabled": true,
-      "emailVerified": true,
-      "email": "admin@autohub.tn",
-      "firstName": "Admin",
-      "lastName": "AutoHub",
-      "credentials": [{ "type": "password", "value": "admin", "temporary": false }],
-      "realmRoles": ["ADMIN", "GARAGE"]
+      "realmRoles": ["GARAGE", "MECHANIC", "USER"]
     }
   ]
 }

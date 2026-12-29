@@ -1,5 +1,6 @@
 using Steeltoe.Discovery.Client;
 using UserNet.Data;
+using UserNet.Entities;
 using UserNet.Mappings;
 using UserNet.Repositories;
 using UserNet.Services;
@@ -13,20 +14,25 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-// builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen();
 builder.Services.AddAuthorization();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddTransient<BearerTokenPropagationHandler>();
 
 // Database
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is required.");
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseMySql(builder.Configuration.GetConnectionString("DefaultConnection"),
-    ServerVersion.AutoDetect(builder.Configuration.GetConnectionString("DefaultConnection"))));
+    options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString)));
 
 // Eureka Discovery
 builder.Services.AddDiscoveryClient(builder.Configuration);
 
-// HttpClient for Spring service communication
-builder.Services.AddHttpClient<ISpringIntegrationService, SpringIntegrationService>();
-builder.Services.AddHttpClient<IMarketplaceService, MarketplaceService>();
+// HttpClient for Spring service communication (propagating incoming Bearer JWT)
+builder.Services.AddHttpClient<ISpringIntegrationService, SpringIntegrationService>()
+    .AddHttpMessageHandler<BearerTokenPropagationHandler>();
+builder.Services.AddHttpClient<IMarketplaceService, MarketplaceService>()
+    .AddHttpMessageHandler<BearerTokenPropagationHandler>();
 
 // MassTransit for RabbitMQ
 builder.Services.AddMassTransit(x =>
@@ -119,6 +125,8 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await dbContext.Database.EnsureCreatedAsync();
+
     var connection = dbContext.Database.GetDbConnection();
     await dbContext.Database.OpenConnectionAsync();
     await using var command = connection.CreateCommand();
@@ -131,12 +139,11 @@ using (var scope = app.Services.CreateScope())
     if (!uuidColumnExists)
     {
         await dbContext.Database.ExecuteSqlRawAsync("ALTER TABLE Users ADD COLUMN Uuid CHAR(36) NULL");
+        await dbContext.Database.ExecuteSqlRawAsync(
+            "UPDATE Users SET Uuid = UUID() WHERE Uuid IS NULL OR Uuid = ''");
+        await dbContext.Database.ExecuteSqlRawAsync(
+            "ALTER TABLE Users MODIFY COLUMN Uuid CHAR(36) NOT NULL");
     }
-
-    await dbContext.Database.ExecuteSqlRawAsync(
-        "UPDATE Users SET Uuid = UUID() WHERE Uuid IS NULL OR Uuid = ''");
-    await dbContext.Database.ExecuteSqlRawAsync(
-        "ALTER TABLE Users MODIFY COLUMN Uuid CHAR(36) NOT NULL");
 
     command.CommandText = """
         SELECT COUNT(*)
@@ -165,20 +172,30 @@ using (var scope = app.Services.CreateScope())
                 FOREIGN KEY (UserId) REFERENCES Users (Id) ON DELETE CASCADE
         )
         """);
+
+    if (!await dbContext.Roles.AnyAsync())
+    {
+        dbContext.Roles.AddRange(
+            new Role { Name = "ADMIN", Description = "Platform administrator" },
+            new Role { Name = "BUYER", Description = "Marketplace buyer" },
+            new Role { Name = "SELLER", Description = "Marketplace seller" },
+            new Role { Name = "GARAGE", Description = "Garage owner" },
+            new Role { Name = "USER", Description = "Standard user" }
+        );
+        await dbContext.SaveChangesAsync();
+    }
 }
 
 // Custom Exception Handler Middleware
 app.UseMiddleware<GlobalExceptionHandler>();
 
-// Configure the HTTP request pipeline
-if (app.Environment.IsDevelopment())
-{
-    app.UseSwagger();
-    app.UseSwaggerUI();
-}
+// Enable Swagger in all environments so Gateway Swagger UI can always fetch /swagger/v1/swagger.json
+app.UseSwagger();
+app.UseSwaggerUI();
 
 app.UseCors("AllowAll");
 app.UseAuthorization();
+app.MapGet("/health", () => Results.Ok(new { status = "UP", service = "USERNET" }));
 app.MapControllers();
 
 app.Run();

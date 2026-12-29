@@ -20,6 +20,13 @@ public class UserRepository : IUserRepository
             .FirstOrDefaultAsync(u => u.Id == id);
     }
 
+    public async Task<User?> GetByUuidAsync(string uuid)
+    {
+        return await _context.Users
+            .Include(u => u.Role)
+            .FirstOrDefaultAsync(u => u.Uuid == uuid);
+    }
+
     public async Task<User?> GetByEmailAsync(string email)
     {
         return await _context.Users

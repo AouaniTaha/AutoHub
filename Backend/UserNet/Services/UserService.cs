@@ -69,6 +69,12 @@ public class UserService : IUserService
         return user != null ? _mapper.MapToDto(user) : null;
     }
 
+    public async Task<UserDto?> GetByUuidAsync(string uuid)
+    {
+        var user = await _userRepository.GetByUuidAsync(uuid);
+        return user != null ? _mapper.MapToDto(user) : null;
+    }
+
     public async Task<UserDto?> GetByEmailAsync(string email)
     {
         var user = await _userRepository.GetByEmailAsync(email);

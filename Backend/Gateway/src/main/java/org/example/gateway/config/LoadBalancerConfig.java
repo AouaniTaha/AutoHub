@@ -11,6 +11,7 @@ import org.springframework.cloud.loadbalancer.annotation.LoadBalancerClients;
 import org.springframework.cloud.loadbalancer.core.NoopServiceInstanceListSupplier;
 import org.springframework.cloud.loadbalancer.core.RandomLoadBalancer;
 import org.springframework.cloud.loadbalancer.core.ReactorServiceInstanceLoadBalancer;
+import org.springframework.cloud.loadbalancer.core.RoundRobinLoadBalancer;
 import org.springframework.cloud.loadbalancer.core.ServiceInstanceListSupplier;
 import org.springframework.cloud.loadbalancer.support.LoadBalancerClientFactory;
 import org.springframework.context.annotation.Bean;
@@ -24,13 +25,32 @@ import java.util.List;
  * Configures distinct load balancing algorithms per downstream service:
  * - vehicles: RandomLoadBalancer
  * - listings: FirstAvailableLoadBalancer (custom algorithm other than RoundRobin/Random)
+ * - order, payment, appointment, garage, usernet: RoundRobinLoadBalancer
  */
 @Configuration
 @LoadBalancerClients({
         @LoadBalancerClient(name = "vehicles", configuration = LoadBalancerConfig.RandomConfig.class),
-        @LoadBalancerClient(name = "listings", configuration = LoadBalancerConfig.FirstAvailableConfig.class)
+        @LoadBalancerClient(name = "listings", configuration = LoadBalancerConfig.FirstAvailableConfig.class),
+        @LoadBalancerClient(name = "order", configuration = LoadBalancerConfig.RoundRobinConfig.class),
+        @LoadBalancerClient(name = "payment", configuration = LoadBalancerConfig.RoundRobinConfig.class),
+        @LoadBalancerClient(name = "appointment", configuration = LoadBalancerConfig.RoundRobinConfig.class),
+        @LoadBalancerClient(name = "garage", configuration = LoadBalancerConfig.RoundRobinConfig.class),
+        @LoadBalancerClient(name = "usernet", configuration = LoadBalancerConfig.RoundRobinConfig.class)
 })
 public class LoadBalancerConfig {
+
+    public static class RoundRobinConfig {
+        @Bean
+        public ReactorServiceInstanceLoadBalancer roundRobinLoadBalancer(
+                Environment environment,
+                LoadBalancerClientFactory loadBalancerClientFactory) {
+            String name = environment.getProperty(LoadBalancerClientFactory.PROPERTY_NAME);
+            return new RoundRobinLoadBalancer(
+                    loadBalancerClientFactory.getLazyProvider(name, ServiceInstanceListSupplier.class),
+                    name
+            );
+        }
+    }
 
     public static class RandomConfig {
         @Bean

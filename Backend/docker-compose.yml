@@ -9,7 +9,7 @@ volumes:
   rabbitmq-data:
   keycloak-data:
   vehicle-postgres-data:
-  user-postgres-data:
+  user-mysql-data:
   appointment-postgres-data:
   garage-mysql-data:
   listings-postgres-data:
@@ -58,7 +58,8 @@ services:
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && echo -e 'GET /realms/autohub HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && cat <&3 | grep -q '200 OK'"]
       interval: 10s
       timeout: 5s
-      retries: 20
+      retries: 30
+      start_period: 30s
     restart: unless-stopped
 
   eureka-server:
@@ -111,20 +112,21 @@ services:
     restart: unless-stopped
 
   user-db:
-    image: postgres:16-alpine
+    image: mysql:8.0
     networks:
       - autohub-network
     environment:
-      POSTGRES_DB: autohub_user
-      POSTGRES_USER: autohub
-      POSTGRES_PASSWORD: autohub
+      MYSQL_DATABASE: autohub_user
+      MYSQL_USER: autohub
+      MYSQL_PASSWORD: autohub
+      MYSQL_ROOT_PASSWORD: rootpass
     volumes:
-      - user-postgres-data:/var/lib/postgresql/data
+      - user-mysql-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U autohub -d autohub_user"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -prootpass --silent"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 20
     restart: unless-stopped
 
   appointment-db:
@@ -221,7 +223,11 @@ services:
     environment:
       SERVER_PORT: 8082
       EUREKA_URL: http://eureka-server:8761/eureka,http://eureka-server-2:8762/eureka
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: vehicles
+      EUREKA_INSTANCE_INSTANCE_ID: "vehicles:$${HOSTNAME}:8082"
       DB_URL: jdbc:postgresql://vehicle-db:5432/autohub_vehicle
+      DB_DRIVER: org.postgresql.Driver
       DB_USERNAME: autohub
       DB_PASSWORD: autohub
       RABBITMQ_HOST: rabbitmq
@@ -229,9 +235,6 @@ services:
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-autohub}
       KEYCLOAK_ISSUER_URI: http://keycloak:8080/realms/autohub
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/autohub/protocol/openid-connect/certs
-      SPRING_RABBITMQ_HOST: rabbitmq
-      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-autohub}
-      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-autohub}
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -240,7 +243,7 @@ services:
       eureka-server:
         condition: service_started
       keycloak:
-        condition: service_started
+        condition: service_healthy
     deploy:
       replicas: 2
     restart: unless-stopped
@@ -256,14 +259,20 @@ services:
       DB_URL: jdbc:postgresql://listings-db:5432/autohub_listings
       DB_USERNAME: autohub
       DB_PASSWORD: autohub
-      SPRING_RABBITMQ_HOST: rabbitmq
-      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-autohub}
-      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-autohub}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-autohub}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-autohub}
+      KEYCLOAK_ISSUER_URI: http://keycloak:8080/realms/autohub
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/autohub/protocol/openid-connect/certs
     depends_on:
       listings-db:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
       eureka-server:
         condition: service_started
+      keycloak:
+        condition: service_healthy
     deploy:
       replicas: 2
     restart: unless-stopped
@@ -274,36 +283,44 @@ services:
     networks:
       - autohub-network
     environment:
+      SERVER_PORT: 8084
+      CLIENTS_MODE: eureka
       EUREKA_URL: http://eureka-server:8761/eureka,http://eureka-server-2:8762/eureka
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: appointement
       DB_URL: jdbc:postgresql://appointment-db:5432/autohub_appointment
       DB_USERNAME: autohub
       DB_PASSWORD: autohub
-      SPRING_RABBITMQ_HOST: rabbitmq
-      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-autohub}
-      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-autohub}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-autohub}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-autohub}
+      KEYCLOAK_ISSUER_URI: http://keycloak:8080/realms/autohub
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/autohub/protocol/openid-connect/certs
     depends_on:
       appointment-db:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
       eureka-server:
         condition: service_started
+      keycloak:
+        condition: service_healthy
     restart: unless-stopped
 
   garage:
     build:
       context: ./Garage
     networks:
-      autohub-network:
-        ipv4_address: 172.29.0.10
+      - autohub-network
     environment:
       SERVER_PORT: 8085
-      EUREKA_SERVERS: http://eureka-server:8761/eureka,http://eureka-server-2:8762/eureka
-      MY_IP: 172.29.0.10
+      EUREKA_URL: http://eureka-server:8761/eureka,http://eureka-server-2:8762/eureka
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: garage
+      EUREKA_INSTANCE_INSTANCE_ID: "GARAGE:garage:8085"
       DB_URL: jdbc:mysql://garage-db:3306/autohub_garage?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       DB_USER: autohub
       DB_PASSWORD: autohub
-      SPRING_RABBITMQ_HOST: rabbitmq
-      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-autohub}
-      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-autohub}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
       RABBITMQ_USER: ${RABBITMQ_USERNAME:-autohub}
@@ -327,18 +344,28 @@ services:
     networks:
       - autohub-network
     environment:
+      SERVER_PORT: 8086
       EUREKA_URL: http://eureka-server:8761/eureka,http://eureka-server-2:8762/eureka
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: order
+      GATEWAY_URL: http://gateway:8090
       DB_URL: jdbc:postgresql://order-db:5432/autohub_order
       DB_USERNAME: autohub
       DB_PASSWORD: autohub
-      SPRING_RABBITMQ_HOST: rabbitmq
-      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-autohub}
-      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-autohub}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-autohub}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-autohub}
+      KEYCLOAK_ISSUER_URI: http://keycloak:8080/realms/autohub
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/autohub/protocol/openid-connect/certs
     depends_on:
       order-db:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
       eureka-server:
         condition: service_started
+      keycloak:
+        condition: service_healthy
     restart: unless-stopped
 
   payment:
@@ -347,18 +374,30 @@ services:
     networks:
       - autohub-network
     environment:
+      SERVER_PORT: 8087
       EUREKA_URL: http://eureka-server:8761/eureka,http://eureka-server-2:8762/eureka
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: payment
+      LISTINGS_BASE_URL: ""
       DB_URL: jdbc:postgresql://payment-db:5432/autohub_payment
       DB_USERNAME: autohub
       DB_PASSWORD: autohub
-      SPRING_RABBITMQ_HOST: rabbitmq
-      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-autohub}
-      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-autohub}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-autohub}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-autohub}
+      RABBITMQ_LISTENER_ENABLED: "true"
+      RABBITMQ_ADMIN_ENABLED: "true"
+      KEYCLOAK_ISSUER_URI: http://keycloak:8080/realms/autohub
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/autohub/protocol/openid-connect/certs
     depends_on:
       payment-db:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
       eureka-server:
         condition: service_started
+      keycloak:
+        condition: service_healthy
     restart: unless-stopped
 
   usernet:
@@ -368,7 +407,19 @@ services:
       - autohub-network
     environment:
       ASPNETCORE_URLS: http://+:8086
+      ConnectionStrings__DefaultConnection: Server=user-db;Port=3306;Database=autohub_user;Uid=autohub;Pwd=autohub;
+      eureka__client__serviceUrl: http://eureka-server:8761/eureka/,http://eureka-server-2:8762/eureka/
+      eureka__instance__port: "8086"
+      Gateway__Url: http://gateway:8090
+      RabbitMQ__Host: rabbitmq
+      RabbitMQ__Port: "5672"
+      RabbitMQ__Username: ${RABBITMQ_USERNAME:-autohub}
+      RabbitMQ__Password: ${RABBITMQ_PASSWORD:-autohub}
     depends_on:
+      user-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
       eureka-server:
         condition: service_started
     restart: unless-stopped
@@ -381,6 +432,8 @@ services:
     environment:
       GATEWAY_PORT: 8090
       EUREKA_URL: http://eureka-server:8761/eureka,http://eureka-server-2:8762/eureka
+      KEYCLOAK_ISSUER_URI: http://keycloak:8080/realms/autohub
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/autohub/protocol/openid-connect/certs
     ports:
       - "8090:8090"
     depends_on:
@@ -388,6 +441,8 @@ services:
         condition: service_started
       eureka-server-2:
         condition: service_started
+      keycloak:
+        condition: service_healthy
     restart: unless-stopped
 
   frontend:
@@ -396,7 +451,7 @@ services:
     networks:
       - autohub-network
     ports:
-      - "3000:80"
+      - "${FRONTEND_PORT:-3001}:80"
     depends_on:
       - gateway
     restart: unless-stopped
